@@ -86,8 +86,14 @@ export default async function IsiJurnalPage({
           .select("id")
           .eq("is_active", true)
           .maybeSingle(),
-        supabase.from("classes").select("*").order("name"),
-        supabase.from("subjects").select("*").order("name"),
+        supabase
+          .from("classes")
+          .select("id, academic_year_id, name, grade_level, homeroom_teacher_id")
+          .order("name"),
+        supabase
+          .from("subjects")
+          .select("id, code, name, group_name")
+          .order("name"),
       ]);
 
     allClasses = (classesRaw ?? []) as SchoolClass[];
@@ -125,7 +131,9 @@ export default async function IsiJurnalPage({
 
   const existingJournalQuery = supabase
     .from("journals")
-    .select("*")
+    .select(
+      "id, schedule_id, substitution_id, academic_year_id, date, meeting_number, teacher_id, class_id, subject_id, tp_ids, learning_principles, learning_phases, material_summary, activity_summary, outcome_status, next_meeting_note, obstacle_tags, reflection_note, photo_urls, status, is_locked, created_at, updated_at"
+    )
     .eq("date", date)
     .eq("teacher_id", profile.id);
 
@@ -147,13 +155,15 @@ export default async function IsiJurnalPage({
   ] = await Promise.all([
     supabase
       .from("students")
-      .select("*")
+      .select("id, class_id, nis, nisn, full_name, gender, is_active, created_at")
       .eq("class_id", classId)
       .eq("is_active", true)
       .order("full_name"),
     supabase
       .from("learning_objectives")
-      .select("*")
+      .select(
+        "id, academic_year_id, teacher_id, subject_id, grade_level, code, description, atp_order, atp_title, is_active, created_at"
+      )
       .eq("academic_year_id", academicYearId)
       .eq("subject_id", subjectId)
       .eq("grade_level", gradeLevel)

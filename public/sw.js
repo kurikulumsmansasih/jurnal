@@ -1,5 +1,5 @@
-const CACHE_NAME = "jurnal-smansasih-v2";
-const APP_SHELL = ["/", "/login", "/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE_NAME = "jurnal-smansasih-v3";
+const APP_SHELL = ["/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -23,6 +23,14 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+function isStaticAsset(pathname) {
+  return (
+    pathname.startsWith("/_next/static/") ||
+    pathname.startsWith("/icons/") ||
+    /\.(?:woff2?|ttf|otf|eot|png|jpg|jpeg|webp|svg|ico)$/i.test(pathname)
+  );
+}
+
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   if (request.method !== "GET") return;
@@ -34,40 +42,37 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
 
-  // Network-first untuk navigasi HTML agar session SSR selalu segar
+  // Network-first untuk navigasi HTML agar pembaruan aplikasi & iframe selalu sinkron
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
           return response;
         })
         .catch(async () => {
           const cached = await caches.match(request);
-          return cached || caches.match("/") || Response.error();
+          return cached || Response.error();
         })
     );
     return;
   }
 
-  // Stale-while-revalidate untuk aset statis
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/icons/")
-  ) {
+  // Cache-first hanya untuk aset statis (JS/CSS ber-hash, ikon, font)
+  if (isStaticAsset(url.pathname)) {
     event.respondWith(
       caches.match(request).then((cached) => {
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response.ok) {
-              const clone = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-            }
-            return response;
-          })
-          .catch(() => cached);
-        return cached || networkFetch;
+        if (cached) return cached;
+        return fetch(request).then((response) => {
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+          }
+          return response;
+        });
       })
     );
   }

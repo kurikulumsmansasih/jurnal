@@ -26,14 +26,33 @@ export default async function AdminPage() {
     { count: schedulesCount },
     { data: students },
   ] = await Promise.all([
-    supabase.from("schools").select("*").limit(1).maybeSingle(),
+    supabase
+      .from("schools")
+      .select(
+        "id, name, npsn, address, district, regency, province, headmaster_name, headmaster_nip, logo_url, letterhead_text, updated_at"
+      )
+      .limit(1)
+      .maybeSingle(),
     supabase
       .from("academic_years")
-      .select("*")
+      .select(
+        "id, name, semester, start_date, end_date, lock_day_of_month, is_active, created_at, updated_at"
+      )
       .order("start_date", { ascending: false }),
-    supabase.from("classes").select("*").order("name"),
-    supabase.from("subjects").select("*").order("name"),
-    supabase.from("profiles").select("*").order("full_name"),
+    supabase
+      .from("classes")
+      .select("id, academic_year_id, name, grade_level, homeroom_teacher_id")
+      .order("name"),
+    supabase
+      .from("subjects")
+      .select("id, code, name, group_name")
+      .order("name"),
+    supabase
+      .from("profiles")
+      .select(
+        "id, full_name, nip_nuptk, email, role, subject_ids, avatar_url, signature_url, is_active, created_at, updated_at"
+      )
+      .order("full_name"),
     supabase
       .from("schedules")
       .select("id", { count: "exact", head: true })

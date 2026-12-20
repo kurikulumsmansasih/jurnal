@@ -18,10 +18,15 @@ export default async function TpPage() {
         .select("id")
         .eq("is_active", true)
         .maybeSingle(),
-      supabase.from("subjects").select("*").order("name"),
+      supabase
+        .from("subjects")
+        .select("id, code, name, group_name")
+        .order("name"),
       supabase
         .from("learning_objectives")
-        .select("*, subjects(id, name, code)")
+        .select(
+          "id, academic_year_id, teacher_id, subject_id, grade_level, code, description, atp_order, atp_title, is_active, created_at, subjects(id, name, code)"
+        )
         .eq("teacher_id", profile.id)
         .order("created_at", { ascending: false }),
       supabase.from("profiles").select("id").eq("role", "admin"),
@@ -39,7 +44,9 @@ export default async function TpPage() {
     activeYear && adminIds.length > 0
       ? await supabase
           .from("learning_objectives")
-          .select("*, subjects(id, name, code)")
+          .select(
+            "id, academic_year_id, teacher_id, subject_id, grade_level, code, description, atp_order, atp_title, is_active, created_at, subjects(id, name, code)"
+          )
           .eq("academic_year_id", activeYear.id)
           .in("teacher_id", adminIds)
           .eq("is_active", true)

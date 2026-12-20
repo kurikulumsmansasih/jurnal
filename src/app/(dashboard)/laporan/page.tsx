@@ -11,10 +11,16 @@ export const metadata = {
   title: "Laporan & Ekspor PDF / Excel",
 };
 
-export default async function LaporanPage() {
+export default async function LaporanPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ month?: string }>;
+}) {
   const profile = await requireProfile();
+  const params = await searchParams;
   const supabase = await createClient();
   const defaultMonth = getTodayWibDate().slice(0, 7);
+  const activeMonth = params.month !== undefined ? params.month : defaultMonth;
 
   const isLeadership =
     profile.role === "kepala_sekolah" ||
@@ -29,6 +35,14 @@ export default async function LaporanPage() {
     .order("date", { ascending: false })
     .limit(300);
 
+  if (activeMonth && /^\d{4}-\d{2}$/.test(activeMonth)) {
+    const [y, m] = activeMonth.split("-").map(Number);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    journalQuery
+      .gte("date", `${activeMonth}-01`)
+      .lte("date", `${activeMonth}-${String(lastDay).padStart(2, "0")}`);
+  }
+
   if (!isLeadership) {
     journalQuery.eq("teacher_id", profile.id);
   }
@@ -40,7 +54,13 @@ export default async function LaporanPage() {
     { data: classes },
     { data: studentsRaw },
   ] = await Promise.all([
-    supabase.from("schools").select("*").limit(1).maybeSingle(),
+    supabase
+      .from("schools")
+      .select(
+        "id, name, npsn, address, district, regency, province, headmaster_name, headmaster_nip, logo_url, letterhead_text, updated_at"
+      )
+      .limit(1)
+      .maybeSingle(),
     journalQuery,
     supabase
       .from("profiles")
@@ -116,7 +136,7 @@ export default async function LaporanPage() {
         journals={journals}
         teachers={(teachers ?? []) as never[]}
         classes={(classes ?? []) as { id: string; name: string }[]}
-        defaultMonth={defaultMonth}
+        defaultMonth={activeMonth}
       />
     </div>
   );

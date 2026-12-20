@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -12,15 +13,6 @@ import {
   ShieldCheck,
   Users,
 } from "lucide-react";
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from "recharts";
 import { createClient } from "@/lib/supabase/client";
 import { formatIndonesianDate } from "@/lib/utils/date";
 import { JOURNAL_STATUS_LABELS } from "@/lib/constants/curriculum";
@@ -30,6 +22,18 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
+
+const ObstacleChart = dynamic(
+  () => import("./obstacle-chart").then((mod) => mod.ObstacleChart),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-64 w-full items-center justify-center text-xs text-slate-400">
+        Memuat grafik...
+      </div>
+    ),
+  }
+);
 
 export interface MonitoringStats {
   date: string;
@@ -317,26 +321,7 @@ export function MonitoringDashboard({
                 Belum ada data tag kendala pada rentang ini.
               </p>
             ) : (
-              <div className="h-64 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={obstaclePatterns}
-                    layout="vertical"
-                    margin={{ left: 16, right: 16 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                    <XAxis type="number" allowDecimals={false} fontSize={12} />
-                    <YAxis
-                      type="category"
-                      dataKey="tag"
-                      width={150}
-                      fontSize={11}
-                    />
-                    <Tooltip />
-                    <Bar dataKey="total" fill="#297bbf" radius={[0, 6, 6, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+              <ObstacleChart data={obstaclePatterns} />
             )}
           </CardContent>
         </Card>

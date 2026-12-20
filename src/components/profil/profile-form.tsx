@@ -63,11 +63,16 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
     setUploadingSig(true);
     try {
       const supabase = createClient();
-      const path = `${initialProfile.id}/signature-${Date.now()}.png`;
+      const uniqueId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const path = `${initialProfile.id}/signature-${uniqueId}.png`;
       const { error: uploadError } = await supabase.storage
         .from("signatures")
         .upload(path, blob, {
           contentType: "image/png",
+          cacheControl: "31536000",
           upsert: true,
         });
       if (uploadError) throw uploadError;
@@ -243,6 +248,8 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
                 <img
                   src={signatureUrl}
                   alt="Spesimen tanda tangan"
+                  loading="lazy"
+                  decoding="async"
                   className="max-h-20 object-contain"
                 />
               </div>

@@ -7,12 +7,12 @@ export interface CompressedImageResult {
   height: number;
 }
 
-const MAX_DIMENSION = 1200;
+const MAX_DIMENSION = 1000;
 const TARGET_MAX_BYTES = 150 * 1024; // 150 KB
 
 /**
  * Kompresi gambar sisi klien menggunakan HTML Canvas -> WebP
- * Maksimal lebar/tinggi 1200px, target ukuran < 150 KB.
+ * Maksimal lebar/tinggi 1000px, target ukuran < 150 KB.
  */
 export async function compressImageToWebP(
   file: File

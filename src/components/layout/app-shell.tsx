@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils/cn";
 import { useIframeMode } from "@/lib/utils/iframe";
 import { ROLE_LABELS } from "@/lib/constants/curriculum";
 import { createClient } from "@/lib/supabase/client";
+import { clearMasterCache } from "@/lib/utils/master-cache";
 import type { Profile, UserRole } from "@/types/database";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -118,6 +119,7 @@ export function AppShell({
   const mobileItems = visibleItems.slice(0, 5);
 
   const handleSignOut = async () => {
+    clearMasterCache();
     const supabase = createClient();
     await supabase.auth.signOut();
     router.push("/login");
@@ -138,6 +140,7 @@ export function AppShell({
           <img
             src="/icons/logo_jurnal.webp"
             alt="Logo JURNAL"
+            decoding="async"
             className="h-9 w-9 shrink-0 rounded-lg object-contain"
           />
           <div className="min-w-0">
@@ -206,6 +209,7 @@ export function AppShell({
             <img
               src="/icons/logo_jurnal.webp"
               alt="Logo JURNAL"
+              decoding="async"
               className="h-8 w-8 rounded-lg object-contain"
             />
             <div>

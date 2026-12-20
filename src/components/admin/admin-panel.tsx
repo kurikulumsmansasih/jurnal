@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { compressImageToWebP } from "@/lib/utils/image-compress";
 import {
   classifySubjectGroup,
   DAY_OF_WEEK_LABELS,
@@ -163,17 +164,26 @@ export function AdminPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      const compressed = await compressImageToWebP(file);
       const supabase = createClient();
-      const path = `logo-${Date.now()}.${file.name.split(".").pop() || "png"}`;
+      const uniqueId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const path = `logo-${uniqueId}.webp`;
       const { error } = await supabase.storage
         .from("school-assets")
-        .upload(path, file, { upsert: true });
+        .upload(path, compressed.blob, {
+          contentType: "image/webp",
+          cacheControl: "31536000",
+          upsert: true,
+        });
       if (error) throw error;
       const {
         data: { publicUrl },
       } = supabase.storage.from("school-assets").getPublicUrl(path);
       setLogoUrl(publicUrl);
-      toast({ type: "success", title: "Logo sekolah diunggah" });
+      toast({ type: "success", title: "Logo sekolah dikompresi (WebP) & diunggah" });
     } catch {
       toast({ type: "error", title: "Gagal mengunggah logo" });
     }
@@ -784,6 +794,8 @@ export function AdminPanel({
                     <img
                       src={logoUrl}
                       alt="Logo sekolah"
+                      loading="lazy"
+                      decoding="async"
                       className="h-10 w-10 rounded object-contain"
                     />
                   )}

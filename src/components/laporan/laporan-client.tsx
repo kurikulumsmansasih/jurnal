@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { FileSpreadsheet, Printer } from "lucide-react";
 import { formatIndonesianDate } from "@/lib/utils/date";
 import {
@@ -58,12 +59,17 @@ export function LaporanClient({
     role === "waka_kurikulum" ||
     role === "admin";
 
-  const [month, setMonth] = useState(defaultMonth);
+  const router = useRouter();
+  const month = defaultMonth;
   const [teacherFilter, setTeacherFilter] = useState(
     isLeadership ? "all" : currentUserId
   );
   const [classFilter, setClassFilter] = useState("all");
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+
+  const handleMonthChange = (nextMonth: string) => {
+    router.replace(`/laporan?month=${encodeURIComponent(nextMonth)}`);
+  };
 
   const filtered = useMemo(() => {
     return journals.filter((j) => {
@@ -173,7 +179,7 @@ export function LaporanClient({
               <Input
                 type="month"
                 value={month}
-                onChange={(e) => setMonth(e.target.value)}
+                onChange={(e) => handleMonthChange(e.target.value)}
               />
             </div>
             {isLeadership && (
@@ -230,6 +236,8 @@ export function LaporanClient({
               <img
                 src={school.logo_url}
                 alt="Logo Sekolah"
+                loading="lazy"
+                decoding="async"
                 className="h-16 w-16 object-contain"
               />
             ) : (
@@ -255,6 +263,8 @@ export function LaporanClient({
               <img
                 src={qrDataUrl}
                 alt="QR Verifikasi Dokumen"
+                loading="lazy"
+                decoding="async"
                 className="h-16 w-16"
               />
               <p className="mt-0.5 font-mono text-[9px] text-slate-500">
@@ -380,6 +390,8 @@ export function LaporanClient({
                 <img
                   src={selectedTeacher.signature_url}
                   alt="TTD Guru"
+                  loading="lazy"
+                  decoding="async"
                   className="max-h-16 object-contain"
                 />
               ) : (

@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
+import { setMasterCache } from "@/lib/utils/master-cache";
 import type { SchoolClass, Subject } from "@/types/database";
 
 export function ManualSessionPicker({
@@ -20,6 +21,11 @@ export function ManualSessionPicker({
   subjects: Subject[];
 }) {
   const router = useRouter();
+
+  useEffect(() => {
+    if (classes.length > 0) setMasterCache("classes", classes);
+    if (subjects.length > 0) setMasterCache("subjects", subjects);
+  }, [classes, subjects]);
 
   const updateParams = (next: {
     date?: string;

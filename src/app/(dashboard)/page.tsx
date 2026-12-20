@@ -52,7 +52,7 @@ export default async function BerandaPage() {
 
   const { data: activeYear } = await supabase
     .from("academic_years")
-    .select("*")
+    .select("id, name, semester")
     .eq("is_active", true)
     .maybeSingle();
 
@@ -67,7 +67,7 @@ export default async function BerandaPage() {
     activeYear
       ? supabase
           .from("lesson_hours")
-          .select("*")
+          .select("slot_number, start_time, end_time")
           .eq("academic_year_id", activeYear.id)
           .order("slot_number")
       : Promise.resolve({ data: [] }),

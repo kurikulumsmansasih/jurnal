@@ -313,11 +313,16 @@ export function JournalForm({
       )} (WebP ${compressed.width}×${compressed.height})`;
 
       const supabase = createClient();
-      const filePath = `${teacherId}/${date}-${Date.now()}.webp`;
+      const uniqueId =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const filePath = `${teacherId}/${date}-${uniqueId}.webp`;
       const { error } = await supabase.storage
         .from("journal-photos")
         .upload(filePath, compressed.blob, {
           contentType: "image/webp",
+          cacheControl: "31536000",
           upsert: false,
         });
 
@@ -981,6 +986,8 @@ export function JournalForm({
                   <img
                     src={photo.url}
                     alt={`Dokumentasi ${idx + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="h-24 w-full object-cover"
                   />
                   {photo.compressionInfo && (
