@@ -1,0 +1,1460 @@
+"use client";
+
+import React, { useState } from "react";
+import { useRouter } from "next/navigation";
+import * as XLSX from "xlsx";
+import {
+  Building2,
+  CalendarCog,
+  Download,
+  GraduationCap,
+  Plus,
+  Save,
+  Sparkles,
+  Upload,
+  Users,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import {
+  classifySubjectGroup,
+  DAY_OF_WEEK_LABELS,
+  ROLE_LABELS,
+  sortSubjectsByRaporOrder,
+  type SubjectGroupCategory,
+} from "@/lib/constants/curriculum";
+import { getTpTemplatesForSubject } from "@/lib/constants/tp-templates";
+import type {
+  AcademicYear,
+  Profile,
+  School,
+  SchoolClass,
+  Subject,
+  UserRole,
+} from "@/types/database";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input, Select, Textarea } from "@/components/ui/input";
+import { useToast } from "@/components/ui/toast";
+
+type AdminTab = "sekolah" | "akademik" | "jadwal" | "akun";
+
+export interface AdminStudentItem {
+  id: string;
+  class_id: string;
+  nis: string | null;
+  nisn: string | null;
+  full_name: string;
+  gender: "L" | "P";
+  is_active: boolean;
+  classes: { name: string } | null;
+}
+
+export function AdminPanel({
+  currentUserId,
+  school,
+  academicYears,
+  classes,
+  subjects,
+  profiles,
+  schedulesCount,
+  students,
+}: {
+  currentUserId: string;
+  school: School | null;
+  academicYears: AcademicYear[];
+  classes: SchoolClass[];
+  subjects: Subject[];
+  profiles: Profile[];
+  schedulesCount: number;
+  students: AdminStudentItem[];
+}) {
+  const studentsCount = students.length;
+  const router = useRouter();
+  const { toast } = useToast();
+  const [tab, setTab] = useState<AdminTab>("sekolah");
+
+  // 1. Profil Sekolah
+  const [schoolName, setSchoolName] = useState(
+    school?.name ?? "SMA Negeri 1 Sumberasih"
+  );
+  const [npsn, setNpsn] = useState(school?.npsn ?? "20546500");
+  const [address, setAddress] = useState(school?.address ?? "");
+  const [headmasterName, setHeadmasterName] = useState(
+    school?.headmaster_name ?? ""
+  );
+  const [headmasterNip, setHeadmasterNip] = useState(
+    school?.headmaster_nip ?? ""
+  );
+  const [letterheadText, setLetterheadText] = useState(
+    school?.letterhead_text ?? ""
+  );
+  const [logoUrl, setLogoUrl] = useState(school?.logo_url ?? "");
+  const [savingSchool, setSavingSchool] = useState(false);
+
+  // Tahun ajaran
+  const activeAy = academicYears.find((a) => a.is_active) ?? academicYears[0];
+  const [lockDay, setLockDay] = useState(activeAy?.lock_day_of_month ?? 3);
+
+  // Tambah Kelas & Mapel cepat
+  const [newClassName, setNewClassName] = useState("");
+  const [newClassGrade, setNewClassGrade] = useState("X");
+  const [newSubCode, setNewSubCode] = useState("");
+  const [newSubName, setNewSubName] = useState("");
+  const [newSubGroup, setNewSubGroup] = useState("Wajib");
+
+  // Import Pengguna
+  const [headmasterDefaultPass, setHeadmasterDefaultPass] = useState("");
+  const [teacherDefaultPass, setTeacherDefaultPass] = useState("");
+  const [importingUsers, setImportingUsers] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+  const [subjectModalUser, setSubjectModalUser] = useState<Profile | null>(null);
+  const [selectedSubjectIds, setSelectedSubjectIds] = useState<string[]>([]);
+  const [savingSubjects, setSavingSubjects] = useState(false);
+  const [studentClassFilter, setStudentClassFilter] = useState("all");
+  const [studentSearch, setStudentSearch] = useState("");
+  const [tpSubjectTarget, setTpSubjectTarget] = useState("all");
+  const [tpGradeTarget, setTpGradeTarget] = useState("all");
+  const [loadingAdminTp, setLoadingAdminTp] = useState(false);
+
+  // Tambah Jadwal cepat
+  const [schTeacherId, setSchTeacherId] = useState(profiles[0]?.id ?? "");
+  const [schSubjectId, setSchSubjectId] = useState(subjects[0]?.id ?? "");
+  const [schClassId, setSchClassId] = useState(classes[0]?.id ?? "");
+  const [schDow, setSchDow] = useState(1);
+  const [schStart, setSchStart] = useState(1);
+  const [schEnd, setSchEnd] = useState(2);
+
+  const handleSaveSchool = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSchool(true);
+    try {
+      const supabase = createClient();
+      if (school) {
+        const { error } = await supabase
+          .from("schools")
+          .update({
+            name: schoolName.trim(),
+            npsn: npsn.trim(),
+            address: address.trim(),
+            headmaster_name: headmasterName.trim(),
+            headmaster_nip: headmasterNip.trim(),
+            letterhead_text: letterheadText,
+            logo_url: logoUrl || null,
+          })
+          .eq("id", school.id);
+        if (error) throw error;
+      }
+      if (activeAy) {
+        await supabase
+          .from("academic_years")
+          .update({ lock_day_of_month: lockDay })
+          .eq("id", activeAy.id);
+      }
+      toast({ type: "success", title: "Konfigurasi sekolah disimpan" });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal menyimpan konfigurasi" });
+    } finally {
+      setSavingSchool(false);
+    }
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const supabase = createClient();
+      const path = `logo-${Date.now()}.${file.name.split(".").pop() || "png"}`;
+      const { error } = await supabase.storage
+        .from("school-assets")
+        .upload(path, file, { upsert: true });
+      if (error) throw error;
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from("school-assets").getPublicUrl(path);
+      setLogoUrl(publicUrl);
+      toast({ type: "success", title: "Logo sekolah diunggah" });
+    } catch {
+      toast({ type: "error", title: "Gagal mengunggah logo" });
+    }
+  };
+
+  const handleAddClass = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeAy || !newClassName.trim()) return;
+    const supabase = createClient();
+    const { error } = await supabase.from("classes").insert({
+      academic_year_id: activeAy.id,
+      name: newClassName.trim(),
+      grade_level: newClassGrade,
+    });
+    if (error) {
+      toast({ type: "error", title: "Gagal menambah kelas" });
+      return;
+    }
+    setNewClassName("");
+    toast({ type: "success", title: "Kelas ditambahkan" });
+    router.refresh();
+  };
+
+  const handleAddSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSubCode.trim() || !newSubName.trim()) return;
+    const supabase = createClient();
+    const { error } = await supabase.from("subjects").insert({
+      code: newSubCode.trim().toUpperCase(),
+      name: newSubName.trim(),
+      group_name: newSubGroup,
+    });
+    if (error) {
+      toast({ type: "error", title: "Gagal menambah mata pelajaran" });
+      return;
+    }
+    setNewSubCode("");
+    setNewSubName("");
+    toast({ type: "success", title: "Mata pelajaran ditambahkan" });
+    router.refresh();
+  };
+
+  const handleLoadAdminTpTemplates = async () => {
+    if (!activeAy) {
+      toast({ type: "error", title: "Tahun ajaran belum aktif" });
+      return;
+    }
+    const targetSubjects =
+      tpSubjectTarget === "all"
+        ? subjects
+        : subjects.filter((s) => s.id === tpSubjectTarget);
+    const targetGrades =
+      tpGradeTarget === "all" ? ["X", "XI", "XII"] : [tpGradeTarget];
+
+    if (targetSubjects.length === 0) return;
+
+    setLoadingAdminTp(true);
+    try {
+      const supabase = createClient();
+      const { data: existingRows } = await supabase
+        .from("learning_objectives")
+        .select("subject_id, grade_level, code")
+        .eq("academic_year_id", activeAy.id)
+        .eq("teacher_id", currentUserId);
+
+      const existingSet = new Set(
+        (existingRows ?? []).map(
+          (r) => `${r.subject_id}_${r.grade_level}_${String(r.code).toUpperCase()}`
+        )
+      );
+
+      const payload: {
+        academic_year_id: string;
+        teacher_id: string;
+        subject_id: string;
+        grade_level: string;
+        code: string;
+        description: string;
+        atp_order: number;
+        atp_title: string;
+        is_active: boolean;
+      }[] = [];
+
+      for (const sub of targetSubjects) {
+        for (const grade of targetGrades) {
+          const items = getTpTemplatesForSubject(
+            sub.code,
+            sub.name,
+            grade,
+            activeAy.semester
+          );
+          for (const item of items) {
+            const key = `${sub.id}_${grade}_${item.code.toUpperCase()}`;
+            if (!existingSet.has(key)) {
+              existingSet.add(key);
+              payload.push({
+                academic_year_id: activeAy.id,
+                teacher_id: currentUserId,
+                subject_id: sub.id,
+                grade_level: grade,
+                code: item.code,
+                description: item.description,
+                atp_order: item.atp_order ?? 1,
+                atp_title: item.atp_title ?? "",
+                is_active: true,
+              });
+            }
+          }
+        }
+      }
+
+      if (payload.length === 0) {
+        toast({
+          type: "info",
+          title: "Template TP sudah tersedia",
+          description: `Semua template untuk Semester ${
+            activeAy.semester === "genap" ? "Genap" : "Ganjil"
+          } sudah disiapkan.`,
+        });
+        return;
+      }
+
+      const { error } = await supabase.from("learning_objectives").insert(payload);
+      if (error) throw error;
+
+      toast({
+        type: "success",
+        title: `${payload.length} Template TP Sekolah disiapkan`,
+        description: "Guru kini dapat langsung memakai atau menambah TP sendiri.",
+      });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal menyiapkan template TP sekolah" });
+    } finally {
+      setLoadingAdminTp(false);
+    }
+  };
+
+  const downloadStudentTemplate = () => {
+    const ws = XLSX.utils.json_to_sheet([
+      {
+        kelas: classes[0]?.name ?? "X-1",
+        nis: "26001",
+        nisn: "0091234567",
+        nama_lengkap: "Contoh Siswa 1",
+        jenis_kelamin: "L",
+      },
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Siswa");
+    XLSX.writeFile(wb, "template-import-siswa.xlsx");
+  };
+
+  const handleImportStudents = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<{
+        kelas?: string;
+        nis?: string | number;
+        nisn?: string | number;
+        nama_lengkap?: string;
+        jenis_kelamin?: string;
+      }>(sheet);
+
+      const classMap = new Map(
+        classes.map((c) => [c.name.trim().toLowerCase(), c.id])
+      );
+      const payload = rows
+        .map((r) => {
+          const cid = r.kelas
+            ? classMap.get(String(r.kelas).trim().toLowerCase())
+            : undefined;
+          if (!cid || !r.nama_lengkap) return null;
+          return {
+            class_id: cid,
+            nis: r.nis ? String(r.nis).trim() : null,
+            nisn: r.nisn ? String(r.nisn).trim() : null,
+            full_name: String(r.nama_lengkap).trim(),
+            gender:
+              String(r.jenis_kelamin ?? "L").toUpperCase() === "P" ? "P" : "L",
+            is_active: true,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (payload.length === 0) {
+        toast({
+          type: "error",
+          title: "Tidak ada baris valid",
+          description: "Pastikan kolom 'kelas' sesuai dengan nama kelas terdaftar.",
+        });
+        return;
+      }
+
+      const supabase = createClient();
+      const { error } = await supabase.from("students").insert(payload);
+      if (error) throw error;
+      toast({
+        type: "success",
+        title: `${payload.length} siswa berhasil diimpor`,
+      });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal mengimpor file siswa" });
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const downloadScheduleTemplate = () => {
+    const ws = XLSX.utils.json_to_sheet([
+      {
+        email_guru: profiles[0]?.email ?? "guru@smansasihsmart.online",
+        kode_mapel: subjects[0]?.code ?? "MAT",
+        kelas: classes[0]?.name ?? "X-1",
+        hari_angka_1_sd_6: 1,
+        jam_mulai: 1,
+        jam_selesai: 2,
+      },
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Jadwal");
+    XLSX.writeFile(wb, "template-import-jadwal.xlsx");
+  };
+
+  const handleImportSchedules = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file || !activeAy) return;
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<{
+        email_guru?: string;
+        kode_mapel?: string;
+        kelas?: string;
+        hari_angka_1_sd_6?: number;
+        jam_mulai?: number;
+        jam_selesai?: number;
+      }>(sheet);
+
+      const teacherMap = new Map(
+        profiles.map((p) => [p.email.trim().toLowerCase(), p.id])
+      );
+      const subjectMap = new Map(
+        subjects.map((s) => [s.code.trim().toLowerCase(), s.id])
+      );
+      const classMap = new Map(
+        classes.map((c) => [c.name.trim().toLowerCase(), c.id])
+      );
+
+      const payload = rows
+        .map((r) => {
+          const tid = r.email_guru
+            ? teacherMap.get(String(r.email_guru).trim().toLowerCase())
+            : undefined;
+          const sid = r.kode_mapel
+            ? subjectMap.get(String(r.kode_mapel).trim().toLowerCase())
+            : undefined;
+          const cid = r.kelas
+            ? classMap.get(String(r.kelas).trim().toLowerCase())
+            : undefined;
+          if (!tid || !sid || !cid) return null;
+          return {
+            academic_year_id: activeAy.id,
+            teacher_id: tid,
+            subject_id: sid,
+            class_id: cid,
+            day_of_week: Math.min(6, Math.max(1, Number(r.hari_angka_1_sd_6) || 1)),
+            lesson_hour_start: Number(r.jam_mulai) || 1,
+            lesson_hour_end: Number(r.jam_selesai) || 1,
+            is_active: true,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (payload.length === 0) {
+        toast({
+          type: "error",
+          title: "Tidak ada baris jadwal valid",
+          description: "Periksa kecocokan email_guru, kode_mapel, dan nama kelas.",
+        });
+        return;
+      }
+
+      const supabase = createClient();
+      const { error } = await supabase.from("schedules").insert(payload);
+      if (error) throw error;
+      toast({
+        type: "success",
+        title: `${payload.length} jadwal berhasil diimpor`,
+      });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal mengimpor jadwal" });
+    } finally {
+      e.target.value = "";
+    }
+  };
+
+  const handleAddSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeAy || !schTeacherId || !schSubjectId || !schClassId) return;
+    const supabase = createClient();
+    const { error } = await supabase.from("schedules").insert({
+      academic_year_id: activeAy.id,
+      teacher_id: schTeacherId,
+      subject_id: schSubjectId,
+      class_id: schClassId,
+      day_of_week: schDow,
+      lesson_hour_start: schStart,
+      lesson_hour_end: Math.max(schStart, schEnd),
+      is_active: true,
+    });
+    if (error) {
+      toast({ type: "error", title: "Gagal menambah jadwal" });
+      return;
+    }
+    toast({ type: "success", title: "Jadwal ditambahkan" });
+    router.refresh();
+  };
+
+  const handleUpdateUser = async (
+    userId: string,
+    updates: { role?: UserRole; is_active?: boolean }
+  ) => {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("profiles")
+      .update(updates)
+      .eq("id", userId);
+    if (error) {
+      toast({ type: "error", title: "Gagal memperbarui akun" });
+      return;
+    }
+    toast({ type: "success", title: "Akun diperbarui" });
+    router.refresh();
+  };
+
+  const openSubjectModal = (p: Profile) => {
+    setSubjectModalUser(p);
+    setSelectedSubjectIds(p.subject_ids ?? []);
+  };
+
+  const handleSaveUserSubjects = async () => {
+    if (!subjectModalUser) return;
+    setSavingSubjects(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("profiles")
+        .update({ subject_ids: selectedSubjectIds })
+        .eq("id", subjectModalUser.id);
+      if (error) throw error;
+      toast({
+        type: "success",
+        title: "Mapel guru disimpan",
+        description:
+          selectedSubjectIds.length > 0
+            ? `${selectedSubjectIds.length} mata pelajaran ditetapkan.`
+            : "Dikosongkan (tampil semua mapel).",
+      });
+      setSubjectModalUser(null);
+      router.refresh();
+    } catch {
+      toast({
+        type: "error",
+        title: "Gagal menyimpan mapel",
+        description: "Pastikan migrasi 003_teacher_subjects.sql sudah dijalankan.",
+      });
+    } finally {
+      setSavingSubjects(false);
+    }
+  };
+
+  const downloadUserTemplate = () => {
+    const ws = XLSX.utils.json_to_sheet([
+      {
+        nama_lengkap: "Drs. H. Ahmad Fauzi, M.Pd.",
+        nip_nuptk: "196805121994031008",
+        email_atau_username: "kepsek",
+        role: "kepala_sekolah",
+        password: "",
+      },
+      {
+        nama_lengkap: "Budi Santoso, S.Pd.",
+        nip_nuptk: "198501012010011001",
+        email_atau_username: "198501012010011001",
+        role: "guru",
+        password: "",
+      },
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Pengguna");
+    XLSX.writeFile(wb, "template-import-pengguna.xlsx");
+  };
+
+  const handleImportUsers = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingUsers(true);
+    try {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf);
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json<{
+        nama_lengkap?: string;
+        nip_nuptk?: string | number;
+        email_atau_username?: string | number;
+        role?: string;
+        password?: string;
+      }>(sheet);
+
+      const validRoles = new Set<UserRole>([
+        "guru",
+        "guru_piket",
+        "waka_kurikulum",
+        "kepala_sekolah",
+        "admin",
+      ]);
+
+      const users = rows
+        .map((r) => {
+          const fullName = String(r.nama_lengkap ?? "").trim();
+          const identifier = String(
+            r.email_atau_username ?? r.nip_nuptk ?? ""
+          ).trim();
+          const rawRole = String(r.role ?? "guru").trim().toLowerCase() as UserRole;
+          const role: UserRole = validRoles.has(rawRole) ? rawRole : "guru";
+          const rowPass = String(r.password ?? "").trim();
+          const fallbackPass =
+            role === "kepala_sekolah"
+              ? headmasterDefaultPass.trim()
+              : teacherDefaultPass.trim();
+          const password = rowPass || fallbackPass;
+
+          if (!fullName || !identifier || password.length < 6) return null;
+          return {
+            full_name: fullName,
+            nip_nuptk: r.nip_nuptk ? String(r.nip_nuptk).trim() : null,
+            identifier,
+            role,
+            password,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (users.length === 0) {
+        toast({
+          type: "error",
+          title: "Tidak ada baris valid",
+          description:
+            "Pastikan nama, email/username (atau NIP), dan password (min. 6 karakter) sudah terisi.",
+        });
+        return;
+      }
+
+      const res = await fetch("/api/admin/import-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ users }),
+      });
+      const json = (await res.json()) as {
+        created?: number;
+        errors?: string[];
+        error?: string;
+      };
+
+      if (!res.ok) {
+        toast({
+          type: "error",
+          title: "Import pengguna gagal",
+          description: json.error ?? "Terjadi kesalahan server.",
+        });
+        return;
+      }
+
+      toast({
+        type: json.errors && json.errors.length > 0 ? "info" : "success",
+        title: `${json.created ?? 0} akun berhasil dibuat`,
+        description:
+          json.errors && json.errors.length > 0
+            ? `${json.errors.length} baris dilewati (${json.errors[0]})`
+            : "Semua akun siap digunakan untuk login.",
+      });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal membaca file import pengguna" });
+    } finally {
+      setImportingUsers(false);
+      e.target.value = "";
+    }
+  };
+
+  const tabs: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+    { id: "sekolah", label: "Sekolah & Periode", icon: Building2 },
+    { id: "akademik", label: "Kelas, Mapel & Siswa", icon: GraduationCap },
+    { id: "jadwal", label: "Jadwal Pelajaran", icon: CalendarCog },
+    { id: "akun", label: "Akun & Role", icon: Users },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {/* Tab Selector */}
+      <div className="flex flex-wrap gap-2">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl border px-4 text-sm font-medium transition-colors ${
+                active
+                  ? "border-[#297bbf] bg-[#297bbf] text-white"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: SEKOLAH & PERIODE */}
+      {tab === "sekolah" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Profil Sekolah & Pengaturan Tutup Buku</CardTitle>
+            <CardDescription>
+              Identitas ini tampil pada kop surat laporan PDF resmi.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSaveSchool} className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">Nama Sekolah</label>
+                <Input
+                  value={schoolName}
+                  onChange={(e) => setSchoolName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">NPSN</label>
+                <Input value={npsn} onChange={(e) => setNpsn(e.target.value)} />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Alamat Sekolah</label>
+                <Input
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">Nama Kepala Sekolah</label>
+                <Input
+                  value={headmasterName}
+                  onChange={(e) => setHeadmasterName(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">NIP Kepala Sekolah</label>
+                <Input
+                  value={headmasterNip}
+                  onChange={(e) => setHeadmasterNip(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-medium">Teks Kop Surat PDF</label>
+                <Textarea
+                  value={letterheadText}
+                  onChange={(e) => setLetterheadText(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">
+                  Tanggal Tutup Buku Otomatis (Setiap Bulan Berikutnya)
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  max={28}
+                  value={lockDay}
+                  onChange={(e) => setLockDay(Number(e.target.value) || 3)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium">Logo Sekolah</label>
+                <div className="flex items-center gap-3">
+                  {logoUrl && (
+                    <img
+                      src={logoUrl}
+                      alt="Logo sekolah"
+                      className="h-10 w-10 rounded object-contain"
+                    />
+                  )}
+                  <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 text-xs font-medium hover:bg-slate-50 dark:border-zinc-700">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>Unggah Logo</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleLogoUpload}
+                    />
+                  </label>
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <Button type="submit" disabled={savingSchool}>
+                  <Save className="h-4 w-4" />
+                  <span>{savingSchool ? "Menyimpan..." : "Simpan Pengaturan"}</span>
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* TAB 2: KELAS, MAPEL & SISWA */}
+      {tab === "akademik" && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle>Kelas / Rombel ({classes.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <form onSubmit={handleAddClass} className="flex max-w-md gap-2">
+                <Input
+                  placeholder="Nama kelas (mis. XI-1)"
+                  value={newClassName}
+                  onChange={(e) => setNewClassName(e.target.value)}
+                  className="h-9 min-h-[36px] text-xs"
+                  required
+                />
+                <Select
+                  value={newClassGrade}
+                  onChange={(e) => setNewClassGrade(e.target.value)}
+                  className="h-9 min-h-[36px] w-24 text-xs"
+                >
+                  <option value="X">X</option>
+                  <option value="XI">XI</option>
+                  <option value="XII">XII</option>
+                </Select>
+                <Button type="submit" size="sm">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </form>
+              <div className="flex flex-wrap gap-1.5">
+                {classes.map((c) => (
+                  <Badge key={c.id} variant="secondary">
+                    {c.name}
+                  </Badge>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle>Mata Pelajaran ({subjects.length})</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <form onSubmit={handleAddSubject} className="flex flex-wrap gap-2">
+                <Input
+                  placeholder="Kode (SEJ)"
+                  value={newSubCode}
+                  onChange={(e) => setNewSubCode(e.target.value)}
+                  className="h-9 min-h-[36px] w-28 text-xs"
+                  required
+                />
+                <Input
+                  placeholder="Nama Mata Pelajaran"
+                  value={newSubName}
+                  onChange={(e) => setNewSubName(e.target.value)}
+                  className="h-9 min-h-[36px] min-w-[200px] flex-1 text-xs"
+                  required
+                />
+                <Select
+                  value={newSubGroup}
+                  onChange={(e) => setNewSubGroup(e.target.value)}
+                  className="h-9 min-h-[36px] w-40 text-xs"
+                >
+                  <option value="Wajib">Mapel Wajib</option>
+                  <option value="Peminatan">Mapel Peminatan</option>
+                  <option value="Tingkat Lanjut">Mapel Tingkat Lanjut</option>
+                </Select>
+                <Button type="submit" size="sm">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </form>
+
+              {(() => {
+                const orderedSubjects = sortSubjectsByRaporOrder(subjects);
+                const groups: {
+                  key: SubjectGroupCategory;
+                  label: string;
+                  variant: "default" | "info" | "warning";
+                }[] = [
+                  { key: "Wajib", label: "Mapel Wajib", variant: "default" },
+                  {
+                    key: "Peminatan",
+                    label: "Mapel Peminatan (IPA → IPS)",
+                    variant: "info",
+                  },
+                  {
+                    key: "Tingkat Lanjut",
+                    label: "Mapel Tingkat Lanjut (IPA → IPS)",
+                    variant: "warning",
+                  },
+                ];
+
+                return (
+                  <div className="space-y-3 pt-1">
+                    {groups.map((grp) => {
+                      const list = orderedSubjects.filter(
+                        (s) => classifySubjectGroup(s) === grp.key
+                      );
+                      return (
+                        <div key={grp.key} className="space-y-1.5">
+                          <p className="text-xs font-semibold text-slate-600 dark:text-zinc-300">
+                            {grp.label} ({list.length})
+                          </p>
+                          {list.length === 0 ? (
+                            <p className="text-[11px] italic text-slate-400">
+                              Belum ada mata pelajaran di kelompok ini.
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {list.map((s) => (
+                                <Badge key={s.id} variant={grp.variant}>
+                                  {s.code}: {s.name}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 dark:border-zinc-800">
+                <div className="text-xs text-slate-600 dark:text-zinc-400">
+                  <p className="font-semibold text-slate-800 dark:text-zinc-200">
+                    Siapkan Template TP/ATP Sekolah (Semester{" "}
+                    {activeAy?.semester === "genap" ? "Genap" : "Ganjil"})
+                  </p>
+                  <p>
+                    Template yang disiapkan Admin otomatis tersedia bagi seluruh guru saat mengisi jurnal.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Select
+                    value={tpSubjectTarget}
+                    onChange={(e) => setTpSubjectTarget(e.target.value)}
+                    className="h-9 min-h-[36px] w-44 text-xs"
+                  >
+                    <option value="all">Semua Mapel ({subjects.length})</option>
+                    {sortSubjectsByRaporOrder(subjects).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.code} - {s.name}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select
+                    value={tpGradeTarget}
+                    onChange={(e) => setTpGradeTarget(e.target.value)}
+                    className="h-9 min-h-[36px] w-32 text-xs"
+                  >
+                    <option value="all">Kelas X–XII</option>
+                    <option value="X">Kelas X</option>
+                    <option value="XI">Kelas XI</option>
+                    <option value="XII">Kelas XII</option>
+                  </Select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={loadingAdminTp}
+                    onClick={handleLoadAdminTpTemplates}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>
+                      {loadingAdminTp
+                        ? "Menyiapkan..."
+                        : `Muat Template Smt ${activeAy?.semester === "genap" ? "Genap" : "Ganjil"}`}
+                    </span>
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Data Siswa ({studentsCount} Siswa Aktif)</CardTitle>
+                <CardDescription>
+                  Filter per kelas atau cari berdasarkan nama, NIS, atau NISN.
+                </CardDescription>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={downloadStudentTemplate}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>Template</span>
+                </Button>
+                <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg bg-[#297bbf] px-3 text-xs font-medium text-white hover:bg-[#21649c]">
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>Import Siswa</span>
+                  <input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    className="hidden"
+                    onChange={handleImportStudents}
+                  />
+                </label>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Select
+                  value={studentClassFilter}
+                  onChange={(e) => setStudentClassFilter(e.target.value)}
+                  className="h-9 min-h-[36px] text-xs"
+                >
+                  <option value="all">Semua Kelas ({studentsCount})</option>
+                  {classes.map((c) => {
+                    const count = students.filter((s) => s.class_id === c.id).length;
+                    return (
+                      <option key={c.id} value={c.id}>
+                        {c.name} ({count} siswa)
+                      </option>
+                    );
+                  })}
+                </Select>
+                <Input
+                  placeholder="Cari nama, NIS, atau NISN siswa..."
+                  value={studentSearch}
+                  onChange={(e) => setStudentSearch(e.target.value)}
+                  className="h-9 min-h-[36px] text-xs"
+                />
+              </div>
+
+              {(() => {
+                const filteredStudents = students.filter((s) => {
+                  if (
+                    studentClassFilter !== "all" &&
+                    s.class_id !== studentClassFilter
+                  ) {
+                    return false;
+                  }
+                  const q = studentSearch.trim().toLowerCase();
+                  if (!q) return true;
+                  return (
+                    s.full_name.toLowerCase().includes(q) ||
+                    (s.nis ?? "").toLowerCase().includes(q) ||
+                    (s.nisn ?? "").toLowerCase().includes(q)
+                  );
+                });
+
+                return filteredStudents.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
+                    Tidak ada data siswa yang sesuai filter.
+                  </p>
+                ) : (
+                  <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200 dark:border-zinc-800">
+                    <table className="w-full text-left text-xs">
+                      <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-zinc-900 dark:text-zinc-400">
+                        <tr className="border-b border-slate-200 dark:border-zinc-800">
+                          <th className="px-3 py-2 w-10">No</th>
+                          <th className="px-3 py-2">Nama Siswa</th>
+                          <th className="px-3 py-2">NIS / NISN</th>
+                          <th className="px-3 py-2">Kelas</th>
+                          <th className="px-3 py-2">L/P</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                        {filteredStudents.map((st, idx) => (
+                          <tr
+                            key={st.id}
+                            className="hover:bg-slate-50/70 dark:hover:bg-zinc-800/40"
+                          >
+                            <td className="px-3 py-1.5 text-slate-400">
+                              {idx + 1}
+                            </td>
+                            <td className="px-3 py-1.5 font-medium text-slate-900 dark:text-zinc-100">
+                              {st.full_name}
+                            </td>
+                            <td className="px-3 py-1.5 text-slate-500">
+                              {st.nis || "-"}
+                              {st.nisn ? ` / ${st.nisn}` : ""}
+                            </td>
+                            <td className="px-3 py-1.5">
+                              <Badge variant="secondary">
+                                {st.classes?.name ?? "-"}
+                              </Badge>
+                            </td>
+                            <td className="px-3 py-1.5 text-slate-600 dark:text-zinc-300">
+                              {st.gender}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* TAB 3: JADWAL PELAJARAN */}
+      {tab === "jadwal" && (
+        <div className="space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle>Tambah Jadwal Satuan ({schedulesCount} Jadwal Aktif)</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form
+                onSubmit={handleAddSchedule}
+                className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6"
+              >
+                <Select
+                  value={schTeacherId}
+                  onChange={(e) => setSchTeacherId(e.target.value)}
+                >
+                  {profiles.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.full_name || p.email}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  value={schSubjectId}
+                  onChange={(e) => setSchSubjectId(e.target.value)}
+                >
+                  {subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  value={schClassId}
+                  onChange={(e) => setSchClassId(e.target.value)}
+                >
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  value={schDow}
+                  onChange={(e) => setSchDow(Number(e.target.value))}
+                >
+                  {[1, 2, 3, 4, 5, 6].map((d) => (
+                    <option key={d} value={d}>
+                      {DAY_OF_WEEK_LABELS[d]}
+                    </option>
+                  ))}
+                </Select>
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={schStart}
+                    onChange={(e) => setSchStart(Number(e.target.value) || 1)}
+                    title="Jam mulai"
+                  />
+                  <span>–</span>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={12}
+                    value={schEnd}
+                    onChange={(e) => setSchEnd(Number(e.target.value) || 1)}
+                    title="Jam selesai"
+                  />
+                </div>
+                <Button type="submit">
+                  <Plus className="h-4 w-4" />
+                  <span>Tambah</span>
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Import Massal Jadwal Pelajaran</CardTitle>
+              <CardDescription>
+                Cocokkan kolom <code>email_guru</code>, <code>kode_mapel</code>, dan{" "}
+                <code>kelas</code> dengan data master.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={downloadScheduleTemplate}
+              >
+                <Download className="h-4 w-4" />
+                <span>Unduh Template Jadwal (.xlsx)</span>
+              </Button>
+              <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg bg-[#297bbf] px-4 text-sm font-medium text-white hover:bg-[#21649c]">
+                <Upload className="h-4 w-4" />
+                <span>Import Excel / CSV Jadwal</span>
+                <input
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  className="hidden"
+                  onChange={handleImportSchedules}
+                />
+              </label>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* TAB 4: AKUN & ROLE */}
+      {tab === "akun" && (
+        <div className="space-y-4">
+          <Card>
+            <CardContent className="space-y-2.5 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-sm font-semibold">
+                    Import Akun Kepsek, Waka, Guru Piket &amp; Guru
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    Password default dipakai jika kolom <code>password</code> di Excel kosong.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={downloadUserTemplate}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Template Pengguna (.xlsx)</span>
+                  </Button>
+                  <label className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-lg bg-[#297bbf] px-3 text-xs font-medium text-white hover:bg-[#21649c]">
+                    <Upload className="h-3.5 w-3.5" />
+                    <span>
+                      {importingUsers ? "Mengimpor..." : "Import Pengguna"}
+                    </span>
+                    <input
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      className="hidden"
+                      disabled={importingUsers}
+                      onChange={handleImportUsers}
+                    />
+                  </label>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Input
+                  type="text"
+                  placeholder="Password default Kepala Sekolah"
+                  value={headmasterDefaultPass}
+                  onChange={(e) => setHeadmasterDefaultPass(e.target.value)}
+                  className="h-9 min-h-[36px] text-xs"
+                />
+                <Input
+                  type="text"
+                  placeholder="Password default Guru / Piket / Waka"
+                  value={teacherDefaultPass}
+                  onChange={(e) => setTeacherDefaultPass(e.target.value)}
+                  className="h-9 min-h-[36px] text-xs"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-col gap-2 pb-3 sm:flex-row sm:items-center sm:justify-between">
+              <CardTitle>Pengaturan Akun & Role ({profiles.length} Pengguna)</CardTitle>
+              <Input
+                placeholder="Cari nama, email, atau NIP..."
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                className="h-9 min-h-[36px] text-xs sm:w-64"
+              />
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="max-h-[480px] overflow-auto border-t border-slate-200 dark:border-zinc-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 bg-slate-50 text-[11px] uppercase text-slate-500 dark:bg-zinc-900 dark:text-zinc-400">
+                    <tr className="border-b border-slate-200 dark:border-zinc-800">
+                      <th className="px-3 py-2">Nama</th>
+                      <th className="hidden px-3 py-2 sm:table-cell">NIP / Email</th>
+                      <th className="px-3 py-2">Mapel</th>
+                      <th className="px-3 py-2">Role</th>
+                      <th className="px-3 py-2 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                    {profiles
+                      .filter((p) => {
+                        const q = userSearch.trim().toLowerCase();
+                        if (!q) return true;
+                        return (
+                          p.full_name.toLowerCase().includes(q) ||
+                          p.email.toLowerCase().includes(q) ||
+                          (p.nip_nuptk ?? "").toLowerCase().includes(q)
+                        );
+                      })
+                      .map((p) => {
+                        const isProtectedAdmin =
+                          p.role === "admin" || p.id === currentUserId;
+                        return (
+                          <tr
+                            key={p.id}
+                            className="hover:bg-slate-50/70 dark:hover:bg-zinc-800/40"
+                          >
+                            <td className="px-3 py-2 font-medium text-slate-900 dark:text-zinc-100">
+                              <div className="truncate max-w-[200px]">
+                                {p.full_name || "(Belum ada nama)"}
+                              </div>
+                              <div className="truncate text-[11px] text-slate-500 sm:hidden">
+                                {p.nip_nuptk || p.email}
+                              </div>
+                            </td>
+                            <td className="hidden px-3 py-2 text-slate-500 sm:table-cell">
+                              <div className="truncate max-w-[240px]">
+                                {p.nip_nuptk ? `NIP ${p.nip_nuptk}` : p.email}
+                              </div>
+                            </td>
+                            <td className="px-3 py-1.5">
+                              {p.role === "admin" || p.role === "kepala_sekolah" ? (
+                                <span className="text-slate-400">-</span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => openSubjectModal(p)}
+                                  className="inline-flex min-h-[30px] max-w-[180px] items-center gap-1 truncate rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                                >
+                                  {(p.subject_ids?.length ?? 0) > 0
+                                    ? (p.subject_ids ?? [])
+                                        .map(
+                                          (sid) =>
+                                            subjects.find((s) => s.id === sid)
+                                              ?.code ?? "?"
+                                        )
+                                        .join(", ")
+                                    : "+ Atur Mapel"}
+                                </button>
+                              )}
+                            </td>
+                            <td className="px-3 py-1.5">
+                              <Select
+                                value={p.role}
+                                disabled={isProtectedAdmin}
+                                onChange={(e) =>
+                                  handleUpdateUser(p.id, {
+                                    role: e.target.value as UserRole,
+                                  })
+                                }
+                                className="h-8 min-h-[32px] w-36 py-1 text-xs"
+                              >
+                                {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                                  <option key={r} value={r}>
+                                    {ROLE_LABELS[r]}
+                                  </option>
+                                ))}
+                              </Select>
+                            </td>
+                            <td className="px-3 py-1.5 text-right">
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={isProtectedAdmin}
+                                title={
+                                  isProtectedAdmin
+                                    ? "Akun Admin dikunci agar tidak nonaktif"
+                                    : undefined
+                                }
+                                variant={p.is_active ? "outline" : "destructive"}
+                                className="min-h-[32px] px-2.5 py-1 text-xs"
+                                onClick={() =>
+                                  handleUpdateUser(p.id, { is_active: !p.is_active })
+                                }
+                              >
+                                {isProtectedAdmin
+                                  ? "Terkunci"
+                                  : p.is_active
+                                    ? "Aktif"
+                                    : "Nonaktif"}
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+      {/* Modal Atur Mapel Guru */}
+      {subjectModalUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <h3 className="text-base font-semibold">
+              Atur Mata Pelajaran Diampu
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {subjectModalUser.full_name} — Hanya mapel yang dicentang yang akan tampil di akun guru ini.
+            </p>
+            <div className="mt-3 max-h-64 space-y-1.5 overflow-auto rounded-lg border border-slate-200 p-2.5 dark:border-zinc-800">
+              {sortSubjectsByRaporOrder(subjects).map((s) => {
+                const checked = selectedSubjectIds.includes(s.id);
+                return (
+                  <label
+                    key={s.id}
+                    className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-zinc-800"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        setSelectedSubjectIds((prev) =>
+                          checked
+                            ? prev.filter((id) => id !== s.id)
+                            : [...prev, s.id]
+                        )
+                      }
+                      className="h-4 w-4 accent-[#297bbf]"
+                    />
+                    <span>
+                      <strong>{s.code}</strong> — {s.name}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setSubjectModalUser(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                disabled={savingSubjects}
+                onClick={handleSaveUserSubjects}
+              >
+                {savingSubjects ? "Menyimpan..." : "Simpan Mapel"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# JURNAL — Sistem Jurnal Mengajar Elektronik & Aktivitas Kelas
 
-## Getting Started
+Aplikasi jurnal mengajar elektronik untuk **SMA Negeri 1 Sumberasih** (Kecamatan Sumberasih, Kabupaten Probolinggo), selaras dengan **Permendikdasmen Nomor 1 Tahun 2026** tentang Standar Proses, mendukung PWA penuh serta embed `<iframe>` di dalam portal induk `https://smansasihsmart.online`.
 
-First, run the development server:
+## 1. Setup Supabase
+
+1. Buat project baru di [Supabase](https://supabase.com).
+2. Buka **SQL Editor** dan jalankan secara berurutan:
+   - `supabase/migrations/001_initial_schema.sql` (skema tabel, trigger, fungsi RPC, kebijakan RLS, serta bucket Storage `journal-photos`, `signatures`, `school-assets`).
+   - `supabase/migrations/002_lock_admin_account.sql` (proteksi akun admin utama agar role & status aktif tidak bisa diubah/dihapus).
+   - `supabase/migrations/003_teacher_subjects.sql` (kolom `subject_ids` pada `profiles` untuk penugasan mapel guru).
+   - `supabase/migrations/004_add_atp_fields.sql` (kolom `atp_order` & `atp_title` pada `learning_objectives`).
+   - `supabase/seed.sql` (data contoh aman untuk SMA Negeri 1 Sumberasih, tahun ajaran aktif, jam pelajaran, mapel, kelas X-1 s.d. X-3, dan siswa dummy).
+3. Daftarkan akun pertama melalui **Authentication > Users** di Supabase Dashboard (atau halaman `/login`), lalu jalankan perintah SQL berikut untuk menjadikannya Admin:
+   ```sql
+   update public.profiles
+   set role = 'admin', full_name = 'Admin Kurikulum'
+   where email = 'admin@smansasihsmart.online';
+   ```
+
+## 2. Pengembangan Lokal
 
 ```bash
+cp .env.example .env.local
+# Isi NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, dan SUPABASE_SERVICE_ROLE_KEY
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## 3. Deploy ke GitHub & Vercel
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Push repository ke GitHub.
+2. Import project di [Vercel](https://vercel.com), lalu atur **Environment Variables** sesuai `.env.example`:
+   - `NEXT_PUBLIC_SUPABASE_URL`
+   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_APP_URL=https://jurnal.smansasihsmart.online`
+   - `NEXT_PUBLIC_PORTAL_PARENT_URL=https://smansasihsmart.online`
+   - `SUPABASE_SERVICE_ROLE_KEY`
+3. Tambahkan custom domain `jurnal.smansasihsmart.online` di Vercel Project Settings > Domains.
+4. Di Supabase Dashboard > **Authentication > URL Configuration**, masukkan `https://jurnal.smansasihsmart.online` sebagai Site URL dan tambahkan `https://jurnal.smansasihsmart.online/**` ke Redirect URLs.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## 4. Embed `<iframe>` di Portal Induk (`smansasihsmart.online`)
 
-## Learn More
+Header `Content-Security-Policy: frame-ancestors 'self' https://smansasihsmart.online https://*.smansasihsmart.online;` sudah dikonfigurasi di `next.config.ts`. Gunakan snippet berikut di portal induk:
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```html
+<iframe
+  src="https://jurnal.smansasihsmart.online"
+  title="JURNAL SMA Negeri 1 Sumberasih"
+  style="width: 100%; height: calc(100vh - 64px); border: 0; border-radius: 12px;"
+  allow="camera; clipboard-write"
+  loading="lazy"
+></iframe>
+```

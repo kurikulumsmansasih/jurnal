@@ -1,0 +1,123 @@
+import { requireProfile } from "@/lib/auth/session";
+import { createClient } from "@/lib/supabase/server";
+import { getTodayWibDate } from "@/lib/utils/date";
+import {
+  LaporanClient,
+  type ReportJournalRow,
+} from "@/components/laporan/laporan-client";
+import type { JournalStatus, School } from "@/types/database";
+
+export const metadata = {
+  title: "Laporan & Ekspor PDF / Excel",
+};
+
+export default async function LaporanPage() {
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const defaultMonth = getTodayWibDate().slice(0, 7);
+
+  const isLeadership =
+    profile.role === "kepala_sekolah" ||
+    profile.role === "waka_kurikulum" ||
+    profile.role === "admin";
+
+  const journalQuery = supabase
+    .from("journals")
+    .select(
+      "id, date, meeting_number, teacher_id, class_id, material_summary, activity_summary, outcome_status, status, profiles:teacher_id(full_name, nip_nuptk, signature_url), classes(name), subjects(name), journal_attendance(status, note, students(full_name, nis))"
+    )
+    .order("date", { ascending: false })
+    .limit(300);
+
+  if (!isLeadership) {
+    journalQuery.eq("teacher_id", profile.id);
+  }
+
+  const [
+    { data: school },
+    { data: journalsRaw },
+    { data: teachers },
+    { data: classes },
+    { data: studentsRaw },
+  ] = await Promise.all([
+    supabase.from("schools").select("*").limit(1).maybeSingle(),
+    journalQuery,
+    supabase
+      .from("profiles")
+      .select("id, full_name, nip_nuptk, signature_url")
+      .eq("is_active", true)
+      .order("full_name"),
+    supabase.from("classes").select("id, name").order("name"),
+    supabase.from("students").select("class_id").eq("is_active", true),
+  ]);
+
+  const classStudentCount = new Map<string, number>();
+  for (const s of studentsRaw ?? []) {
+    classStudentCount.set(
+      s.class_id,
+      (classStudentCount.get(s.class_id) ?? 0) + 1
+    );
+  }
+
+  const journals: ReportJournalRow[] = (journalsRaw ?? []).map((j) => {
+    const teacher = j.profiles as unknown as {
+      full_name: string;
+      nip_nuptk: string | null;
+      signature_url: string | null;
+    } | null;
+    const cls = j.classes as unknown as { name: string } | null;
+    const sub = j.subjects as unknown as { name: string } | null;
+    const atts = (j.journal_attendance as unknown as {
+      status: string;
+      note: string | null;
+      students: { full_name: string; nis: string | null } | null;
+    }[]) ?? [];
+
+    return {
+      id: j.id,
+      date: j.date,
+      meeting_number: j.meeting_number,
+      teacher_id: j.teacher_id,
+      teacher_name: teacher?.full_name ?? "-",
+      teacher_nip: teacher?.nip_nuptk ?? null,
+      teacher_signature_url: teacher?.signature_url ?? null,
+      class_id: j.class_id,
+      class_name: cls?.name ?? "-",
+      subject_name: sub?.name ?? "-",
+      material_summary: j.material_summary,
+      activity_summary: j.activity_summary,
+      outcome_status: j.outcome_status,
+      status: j.status as JournalStatus,
+      student_total: classStudentCount.get(j.class_id) ?? 0,
+      attendances: atts.map((a) => ({
+        student_name: a.students?.full_name ?? "-",
+        nis: a.students?.nis ?? null,
+        status: a.status,
+        note: a.note,
+      })),
+    };
+  });
+
+  return (
+    <div className="space-y-5">
+      <div className="no-print">
+        <h1 className="text-xl font-bold tracking-tight">
+          Laporan & Ekspor Resmi
+        </h1>
+        <p className="text-sm text-slate-500 dark:text-zinc-400">
+          Cetak laporan PDF ber-kop sekolah dengan QR verifikasi atau ekspor ke Excel (.xlsx).
+        </p>
+      </div>
+
+      <LaporanClient
+        role={profile.role}
+        currentUserId={profile.id}
+        school={(school as School | null) ?? null}
+        journals={journals}
+        teachers={(teachers ?? []) as never[]}
+        classes={(classes ?? []) as { id: string; name: string }[]}
+        defaultMonth={defaultMonth}
+      />
+    </div>
+  );
+}

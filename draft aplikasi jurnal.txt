@@ -1,0 +1,158 @@
+Bangun aplikasi web BARU dari awal (proyek greenfield, bukan rebuild atau migrasi dari kode lama) bernama JURNAL — Sistem Jurnal Mengajar Elektronik & Aktivitas Kelas untuk SMA Negeri 1 Sumberasih (Kecamatan Sumberasih, Kabupaten Probolinggo), yang akan di-deploy ke https://jurnal.smansasihsmart.online.
+
+Pastikan aplikasi dirancang dengan standar produksi modern menggunakan stack: GitHub, Vercel, dan Supabase.
+
+============================================================
+1. KONTEKS ARSITEKTUR, IFRAME, DAN PWA
+============================================================
+- Stack Utama: Next.js (App Router, TypeScript strict), Tailwind CSS, shadcn/ui, Lucide Icons, Zod, React Hook Form, Recharts.
+- Backend & Data: Supabase (PostgreSQL + Row Level Security / RLS + Auth + Storage + Realtime terbatas).
+- Keamanan & Embed Iframe:
+  * Aplikasi ini akan berjalan secara mandiri SEKALIGUS dapat di-embed sebagai child app melalui <iframe> di dalam portal induk https://smansasihsmart.online (dan subdomainnya).
+  * Konfigurasikan HTTP header di next.config.ts:
+    - Content-Security-Policy: frame-ancestors 'self' https://smansasihsmart.online https://*.smansasihsmart.online;
+    - JANGAN memasang header X-Frame-Options: DENY atau SAMEORIGIN yang memblokir iframe dari portal induk.
+  * Sediakan utilitas deteksi mode iframe (window.self !== window.top) untuk:
+    - Menyederhanakan chrome/padding agar tidak terjadi double scrollbar di dalam portal induk.
+    - Menampilkan tombol kecil "Buka Layar Penuh" (target="_blank" rel="noopener noreferrer") di header jika dibuka di dalam iframe.
+  * Tangani autentikasi Supabase SSR (@supabase/ssr) agar tetap stabil di browser modern pada konteks same-site subdomain (smansasihsmart.online <-> jurnal.smansasihsmart.online) dengan cookie Secure & SameSite=Lax, serta tampilkan pesan fallback yang jelas dengan tombol "Buka di Tab Baru" jika session terblokir pada domain preview lintas-origin (misalnya *.vercel.app).
+- Progressive Web App (PWA) Penuh:
+  * Konfigurasikan web app manifest (display: "standalone", theme_color, background_color, orientasi responsif, ikon 192x192, 512x512, dan maskable SVG/PNG).
+  * Pasang service worker (atau @serwist/next / SW manual yang kompatibel dengan Next.js App Router) untuk caching shell aplikasi dan dukungan instalasi penuh di Android, iOS, dan desktop.
+  * Pastikan pengalaman tampilan PWA tetap utuh dan tidak rusak baik saat diakses langsung maupun setelah dibuka dari portal induk.
+  * Sediakan tombol/banner ringan "Pasang Aplikasi" (beforeinstallprompt) saat diakses di luar mode standalone dan di luar iframe.
+
+============================================================
+2. LANDASAN KURIKULUM & BATASAN RUANG LINGKUP
+============================================================
+- Selaraskan field jurnal dengan Permendikdasmen Nomor 1 Tahun 2026 tentang Standar Proses (berlaku 5 Januari 2026, menggantikan Permendikbudristek No. 16 Tahun 2022):
+  * Prinsip pembelajaran (multi-select tag): Berkesadaran, Bermakna, Menggembirakan.
+  * Pengalaman/tahap belajar (checkbox): Memahami, Mengaplikasi, Merefleksi.
+  * Evaluasi proses yang bersifat reflektif dan konstruktif, bukan administratif bertele-tele.
+- BATASAN PENTING: JANGAN membuat fitur supervisi akademik mendalam (instrumen observasi kelas, rubrik skor PKG/SKP, atau modul coaching formal) karena sudah ditangani aplikasi sekolah lain. Di aplikasi JURNAL, peran Kepala Sekolah/Waka terbatas pada monitoring keterisian, pola kendala kelas, validasi/tanda tangan bulanan, dan umpan balik ringan yang membangun.
+
+============================================================
+3. DESAIN UI/UX
+============================================================
+- Prinsip: Mobile-first, cepat (target pengisian 1 jurnal < 2 menit per sesi), modern, bersih, dan profesional.
+- Palet warna: Netral slate/zinc bersih dengan aksen utama emerald/teal profesional (kontras WCAG AA, mendukung mode terang sebagai default dan toggle mode gelap opsional).
+- Area sentuh tombol & chip minimal 44px pada tampilan mobile agar nyaman dipakai guru dengan satu tangan.
+- Gunakan Bahasa Indonesia yang natural dan formal-ringkas untuk seluruh teks antarmuka, label formulir, notifikasi, dan ekspor laporan.
+- Hindari form panjang yang mengharuskan guru banyak mengetik; utamakan nilai default otomatis, dropdown, dan pilihan chip siap klik.
+
+============================================================
+4. PERAN PENGGUNA (RBAC) & MENU UTAMA
+============================================================
+Gunakan kolom role di tabel profiles dengan nilai:
+'guru' | 'guru_piket' | 'waka_kurikulum' | 'kepala_sekolah' | 'admin'
+
+A. Menu Guru:
+   1. Beranda (Jadwal Hari Ini): Kartu sesi mengajar hari ini secara berurutan dengan badge status (Belum Diisi, Draft, Selesai, Inval), lencana pengingat lembut untuk sesi tertunggak kemarin, dan tombol utama "Isi Jurnal".
+   2. Isi Jurnal Cepat: Form ringkas dengan auto-fill konteks jadwal.
+   3. Bank TP/ATP: Input & kelola Tujuan Pembelajaran per mapel, tingkat/kelas, dan semester sekali per semester agar saat isi jurnal cukup dipilih.
+   4. Riwayat & Rekap Mengajar: Filter berdasarkan kelas, mapel, bulan, dan status; lihat progres materi dan lanjutkan draft.
+   5. Profil & Tanda Tangan Digital: Kelola Nama, NIP/NUPTK, email, dan unggah spesimen tanda tangan PNG transparan untuk cetak laporan PDF.
+
+B. Menu Guru Piket:
+   1. Pantau Jam Berjalan: Daftar seluruh kelas dan sesi aktif hari ini.
+   2. Catat Izin / Dinas Luar & Inval: Tandai guru tidak hadir, lampirkan catatan/instruksi tugas, dan tetapkan guru pengganti (inval) agar sesi tetap tercatat.
+
+C. Menu Kepala Sekolah & Waka Kurikulum:
+   1. Dashboard Eksekutif Real-Time: Kartu keterisian jurnal hari ini, daftar kelas yang belum memiliki entri jurnal, tren kehadiran siswa, dan grafik pola kendala kelas (misalnya proyektor/sarpras vs strategi belajar). Aktifkan Supabase Realtime subscription HANYA pada halaman monitoring ini agar hemat koneksi.
+   2. Matriks & Rekap Guru/Kelas: Tampilan matriks mingguan & bulanan untuk memantau sesi kosong dan rekap jam tatap muka.
+   3. Deteksi Dini Ketidakhadiran: Daftar otomatis siswa yang tercatat Alpa pada >= 2 mata pelajaran di hari yang sama (untuk ditindaklanjuti wali kelas).
+   4. Umpan Balik Ringan & Validasi: Kolom apresiasi/catatan pembinaan singkat per sesi atau rekap bulanan, serta validasi dengan tanda tangan digital Kepala Sekolah.
+   5. Laporan & Tutup Buku: Ekspor kolektif PDF/Excel per guru, per kelas, atau per bulan, plus kunci arsip periode bulanan.
+
+D. Menu Admin / Operator Kurikulum:
+   1. Master Data Sekolah: Profil sekolah (default SMA Negeri 1 Sumberasih, NPSN placeholder siap edit, alamat Kecamatan Sumberasih Kabupaten Probolinggo, nama & NIP Kepala Sekolah, logo kop surat), tahun ajaran & semester aktif, jam pelajaran, dan kalender hari efektif/libur.
+   2. Data Guru, Kelas & Siswa: CRUD lengkap + fitur Import Massal CSV/Excel (beserta tombol unduh template).
+   3. Manajemen Jadwal Pelajaran: CRUD + Import Massal CSV/Excel pemetaan guru, mapel, kelas, hari, jam mulai, dan jam selesai.
+   4. Pengaturan Akun & Periode: Kelola role pengguna, aktivasi/nonaktivasi akun, dan tanggal tutup buku otomatis bulanan (misalnya setiap tanggal 3 bulan berikutnya).
+
+============================================================
+5. FITUR INTI & MODERN YANG WAJIB DIIMPLEMENTASIKAN
+============================================================
+1. Absensi "Default Hadir":
+   - Saat form jurnal dibuka, seluruh siswa aktif di rombel tersebut tampil sebagai "Hadir".
+   - Guru cukup mengetuk nama siswa yang TIDAK hadir dan memilih status: Sakit, Izin, Alpa, atau Dispensasi (+ catatan singkat opsional).
+   - Pada database (journal_attendance), SIMPAN HANYA baris siswa yang tidak hadir (sparse storage) untuk menghemat kapasitas database Supabase.
+2. Form Jurnal Ringkas (< 2 menit):
+   - Auto-fill (read-only ringkas): Tanggal, Hari, Jam ke-, Pertemuan ke-, Kelas, Mata Pelajaran, Guru.
+   - Dropdown/multi-select TP/ATP dari Bank TP/ATP.
+   - Chip multi-select Prinsip Pembelajaran (Berkesadaran, Bermakna, Menggembirakan) & Pengalaman Belajar (Memahami, Mengaplikasi, Merefleksi).
+   - Isian ringkas wajib: Ringkasan Materi/Topik & Kegiatan Pembelajaran.
+   - Status Keterlaksanaan: Tercapai | Sebagian (Lanjut Pertemuan Berikut) | Perlu Penguatan. Jika memilih "Sebagian" atau "Perlu Penguatan", catatan lanjutan otomatis dimunculkan sebagai banner saran pada pertemuan berikutnya di kelas & mapel yang sama.
+   - Tag Cepat Kendala & Refleksi (chip siap klik, seperti "Kondusif", "Sarpras/Proyektor bermasalah", "Waktu refleksi kurang", "Beberapa siswa butuh pendampingan", "Siswa sangat aktif") + kolom catatan refleksi opsional.
+3. Kompresi Dokumentasi Foto di Browser:
+   - Unggah opsional 1-2 foto kegiatan kelas.
+   - Wajib kompresi otomatis di sisi klien (HTML Canvas -> WebP, lebar/tinggi maks 1200px, target ukuran < 150 KB) sebelum dikirim ke bucket Supabase Storage, lengkap dengan indikator ukuran sebelum/sesudah kompresi dan opsi hapus.
+4. Salin Sesi ke Kelas Paralel (Duplicate Entry):
+   - Tombol 1 klik pada riwayat/jurnal selesai untuk menyalin TP, materi, kegiatan, prinsip, dan fase ke sesi jadwal kelas paralel lain di hari/minggu yang sama.
+   - Wajib otomatis mereset data absensi (kembali default hadir) dan catatan refleksi agar tidak keliru menyalin absensi antar kelas.
+5. Draft Offline & Sinkronisasi:
+   - Simpan otomatis draft formulir ke IndexedDB/localStorage saat sinyal lemah/offline, tampilkan status sinkronisasi yang jelas, dan sinkronkan ke Supabase saat kembali online.
+6. Ekspor PDF Resmi & Excel:
+   - PDF ber-kop resmi SMA Negeri 1 Sumberasih (logo dari Storage, nama & alamat sekolah, periode), tabel jurnal terstruktur, rekap persentase kehadiran siswa, spesimen tanda tangan digital Guru & Kepala Sekolah, serta QR Code verifikasi keaslian dokumen (mengarah ke route publik read-only terbatas atau menampilkan hash ringkas verifikasi dokumen).
+   - Ekspor Excel (.xlsx) menggunakan SheetJS (xlsx) dengan lembar rekap jurnal dan rekap ketidakhadiran siswa.
+   - Gunakan @react-pdf/renderer atau print-layout CSS bersih yang stabil di lingkungan Serverless Vercel tanpa membutuhkan headless browser berat.
+
+============================================================
+6. SKEMA DATABASE SUPABASE & KEAMANAN RLS
+============================================================
+Buat file migrasi SQL lengkap di `supabase/migrations/001_initial_schema.sql` dan data contoh aman di `supabase/seed.sql` (contoh guru, mapel, kelas X-1 s.d. X-3, siswa dummy, jadwal, dan TP):
+- `schools` (id, name, npsn, address, district, regency, province, headmaster_name, headmaster_nip, logo_url, letterhead_text, updated_at)
+- `profiles` (id uuid PK ref auth.users, full_name, nip_nuptk, email, role, avatar_url, signature_url, is_active, created_at, updated_at)
+- `academic_years` (id, name, semester [ganjil/genap], start_date, end_date, lock_day_of_month, is_active)
+- `lesson_hours` (id, academic_year_id, slot_number, label, start_time, end_time, is_break)
+- `academic_calendar` (id, academic_year_id, date, type [efektif/libur/ujian/kegiatan], description)
+- `classes` (id, academic_year_id, name, grade_level, homeroom_teacher_id ref profiles)
+- `subjects` (id, code, name, group_name)
+- `students` (id, class_id, nis, nisn, full_name, gender [L/P], is_active)
+- `schedules` (id, academic_year_id, teacher_id, subject_id, class_id, day_of_week [1-6], lesson_hour_start, lesson_hour_end, is_active)
+- `learning_objectives` (id, academic_year_id, teacher_id, subject_id, grade_level, code, description, is_active)
+- `journal_substitutions` (id, schedule_id, date, absent_teacher_id, substitute_teacher_id, reason, task_instruction, status, recorded_by, created_at)
+- `journals` (id, schedule_id nullable, substitution_id nullable, academic_year_id, date, meeting_number, teacher_id, class_id, subject_id, tp_ids uuid[], learning_principles text[], learning_phases text[], material_summary, activity_summary, outcome_status, next_meeting_note, obstacle_tags text[], reflection_note, photo_urls text[], status [draft/submitted/validated], is_locked, created_at, updated_at; unique constraint sesuai tanggal+jadwal+guru agar tidak duplikat)
+- `journal_attendance` (id, journal_id on delete cascade, student_id, status [sakit/izin/alpa/dispensasi], note; unique(journal_id, student_id))
+- `journal_feedback` (id, journal_id nullable, teacher_id nullable, period_month nullable, author_id ref profiles, note, is_validation boolean, signature_url, created_at)
+
+Sertakan:
+- Trigger `updated_at` otomatis dan trigger pembuatan baris `profiles` saat user baru dibuat (role default paling aman, mis. 'guru', tidak bisa eskalasi role sendiri).
+- Kebijakan RLS ketat di SEMUA tabel:
+  * Guru hanya dapat membuat/mengubah/menghapus jurnal, absensi, dan Bank TP miliknya sendiri (dan ditolak jika is_locked = true atau sudah melewati tutup buku, kecuali dibuka Admin).
+  * Guru Piket dapat membaca jadwal harian serta membuat/memperbarui journal_substitutions.
+  * Kepala Sekolah & Waka Kurikulum dapat membaca seluruh jurnal, absensi, jadwal, siswa, serta membuat umpan balik & validasi.
+  * Admin memiliki akses penuh manajemen master data & penutupan periode.
+- Fungsi SQL/RPC atau view ringan untuk:
+  * Statistik keterisian jurnal hari ini.
+  * Deteksi dini siswa Alpa >= 2 mapel dalam sehari.
+  * Rekap pola kendala kelas per rentang tanggal.
+- Definisi bucket Supabase Storage (termasuk kebijakan RLS): `journal-photos`, `signatures`, dan `school-assets`.
+
+============================================================
+7. STRUKTUR PROYEK, DOKUMENTASI & GUARDRAIL
+============================================================
+- Buat struktur folder modular dan rapi (`src/app/...`, `src/components/...`, `src/lib/supabase/...`, `src/lib/utils/...`, `src/types/...`).
+- Buat `.env.example` berisi:
+  * NEXT_PUBLIC_SUPABASE_URL
+  * NEXT_PUBLIC_SUPABASE_ANON_KEY
+  * NEXT_PUBLIC_APP_URL=https://jurnal.smansasihsmart.online
+  * NEXT_PUBLIC_PORTAL_PARENT_URL=https://smansasihsmart.online
+  * SUPABASE_SERVICE_ROLE_KEY (hanya digunakan server-side untuk aksi admin jika diperlukan)
+- JANGAN pernah melakukan hardcode secret/key apa pun atau memodifikasi file di luar direktori proyek ini.
+- Buat `README.md` ringkas berisi panduan:
+  1. Setup Supabase (jalankan migrasi SQL, bucket Storage, dan akun admin pertama).
+  2. Push ke GitHub & deploy ke Vercel (setting Environment Variables dan custom domain `jurnal.smansasihsmart.online`).
+  3. Contoh snippet `<iframe>` untuk menempelkan JURNAL ke dalam portal `smansasihsmart.online`.
+
+============================================================
+8. RENCANA EKSEKUSI BERTAHAP & VERIFIKASI
+============================================================
+Kerjakan secara bertahap dan laporkan progres singkat tiap tahap:
+1. Periksa direktori kerja saat ini (pastikan kosong/siap untuk proyek baru), lalu scaffold Next.js + Tailwind + shadcn/ui + konfigurasi header iframe + PWA manifest & service worker.
+2. Buat skema SQL migrasi, seed data, RLS, dan helper Supabase (client, server, middleware, types).
+3. Bangun autentikasi, proteksi route berbasis role, shell navigasi responsif (bottom nav di mobile, sidebar di desktop, mode ringkas di iframe), dan halaman profil + tanda tangan digital.
+4. Bangun seluruh fitur Guru (Beranda jadwal + pengingat tertunggak, Form Jurnal Cepat dengan default-hadir & carry-over, kompresi foto WebP, salin sesi kelas paralel, Bank TP/ATP, draft offline & auto-sync, riwayat).
+5. Bangun fitur Guru Piket (inval/tugas luar), Dashboard Monitoring Kepala Sekolah & Waka (Realtime, matriks, pola kendala, deteksi dini Alpa, umpan balik & validasi, tutup buku), serta panel Admin (master data + import CSV/Excel).
+6. Bangun fitur Ekspor PDF resmi ber-kop sekolah (+ QR verifikasi) & Ekspor Excel.
+7. Jalankan verifikasi akhir: `npm run lint`, pemeriksaan TypeScript (`npx tsc --noEmit`), dan `npm run build`. Perbaiki seluruh error hingga build sukses bersih.

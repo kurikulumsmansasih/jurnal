@@ -1,0 +1,180 @@
+"use client";
+
+import React, { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { CloudOff, RefreshCw, CheckCircle2 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
+import {
+  deleteOfflineDraft,
+  listPendingSyncDrafts,
+  type OfflineJournalDraft,
+} from "@/lib/utils/offline-drafts";
+import { useToast } from "@/components/ui/toast";
+
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
+export function OfflineSyncBanner() {
+  const { toast } = useToast();
+  const online = useSyncExternalStore(
+    subscribeOnlineStatus,
+    () => navigator.onLine,
+    () => true
+  );
+  const [pendingCount, setPendingCount] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+
+  const syncPending = useCallback(async () => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+    const pending = await listPendingSyncDrafts();
+    setPendingCount(pending.length);
+    if (pending.length === 0) return;
+
+    setSyncing(true);
+    const supabase = createClient();
+    let synced = 0;
+
+    for (const draft of pending) {
+      try {
+        const ok = await pushDraftToSupabase(supabase, draft);
+        if (ok) {
+          await deleteOfflineDraft(draft.key);
+          synced++;
+        }
+      } catch {
+        // Biarkan tetap di antrean untuk dicoba lagi
+      }
+    }
+
+    const remaining = await listPendingSyncDrafts();
+    setPendingCount(remaining.length);
+    setSyncing(false);
+
+    if (synced > 0) {
+      toast({
+        type: "success",
+        title: `${synced} jurnal tersinkronisasi`,
+        description: "Draft offline berhasil dikirim ke server.",
+      });
+    }
+  }, [toast]);
+
+  useEffect(() => {
+    listPendingSyncDrafts().then((list) => setPendingCount(list.length));
+    const handleOnline = () => {
+      syncPending();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+    };
+  }, [syncPending]);
+
+  if (online && pendingCount === 0) return null;
+
+  return (
+    <div
+      className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-xs ${
+        !online
+          ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
+          : "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        {!online ? (
+          <CloudOff className="h-4 w-4 shrink-0 text-amber-600" />
+        ) : (
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+        )}
+        <span>
+          {!online
+            ? "Mode Offline: isian jurnal disimpan otomatis di perangkat Anda."
+            : `${pendingCount} jurnal offline siap disinkronkan ke server.`}
+        </span>
+      </div>
+      {online && pendingCount > 0 && (
+        <button
+          type="button"
+          onClick={syncPending}
+          disabled={syncing}
+          className="inline-flex min-h-[34px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+        >
+          <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
+          <span>{syncing ? "Menyinkronkan..." : "Sinkronkan Sekarang"}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+async function pushDraftToSupabase(
+  supabase: ReturnType<typeof createClient>,
+  draft: OfflineJournalDraft
+): Promise<boolean> {
+  const { data: existing } = await supabase
+    .from("journals")
+    .select("id")
+    .eq("date", draft.date)
+    .eq("teacher_id", draft.teacher_id)
+    .eq("schedule_id", draft.schedule_id ?? "")
+    .maybeSingle();
+
+  const payload = {
+    schedule_id: draft.schedule_id,
+    substitution_id: draft.substitution_id,
+    academic_year_id: draft.academic_year_id,
+    date: draft.date,
+    meeting_number: draft.meeting_number,
+    teacher_id: draft.teacher_id,
+    class_id: draft.class_id,
+    subject_id: draft.subject_id,
+    tp_ids: draft.tp_ids,
+    learning_principles: draft.learning_principles,
+    learning_phases: draft.learning_phases,
+    material_summary: draft.material_summary,
+    activity_summary: draft.activity_summary,
+    outcome_status: draft.outcome_status,
+    next_meeting_note: draft.next_meeting_note,
+    obstacle_tags: draft.obstacle_tags,
+    reflection_note: draft.reflection_note,
+    photo_urls: draft.photo_urls,
+    status: draft.target_status,
+  };
+
+  let journalId = existing?.id as string | undefined;
+
+  if (journalId) {
+    const { error } = await supabase
+      .from("journals")
+      .update(payload)
+      .eq("id", journalId);
+    if (error) return false;
+  } else {
+    const { data: inserted, error } = await supabase
+      .from("journals")
+      .insert(payload)
+      .select("id")
+      .single();
+    if (error || !inserted) return false;
+    journalId = inserted.id;
+  }
+
+  // Sparse attendance sync
+  await supabase.from("journal_attendance").delete().eq("journal_id", journalId);
+  if (draft.attendance.length > 0) {
+    await supabase.from("journal_attendance").insert(
+      draft.attendance.map((a) => ({
+        journal_id: journalId,
+        student_id: a.student_id,
+        status: a.status,
+        note: a.note,
+      }))
+    );
+  }
+  return true;
+}
