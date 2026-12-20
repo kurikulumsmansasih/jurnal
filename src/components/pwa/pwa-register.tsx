@@ -30,6 +30,16 @@ export function PwaRegister() {
     return () => window.removeEventListener("beforeinstallprompt", handler);
   }, []);
 
+  useEffect(() => {
+    if (!deferredPrompt || dismissed) return;
+
+    const timer = window.setTimeout(() => {
+      setDismissed(true);
+    }, 1000);
+
+    return () => window.clearTimeout(timer);
+  }, [deferredPrompt, dismissed]);
+
   if (!deferredPrompt || dismissed) return null;
 
   const handleInstall = async () => {
