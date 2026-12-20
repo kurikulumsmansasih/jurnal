@@ -59,70 +59,70 @@ export default async function BerandaPage() {
     .eq("is_active", true)
     .maybeSingle();
 
-  const { data: lessonHours } = activeYear
-    ? await supabase
-        .from("lesson_hours")
-        .select("*")
-        .eq("academic_year_id", activeYear.id)
-        .order("slot_number")
-    : { data: [] };
+  const [
+    { data: lessonHours },
+    { data: todaySchedulesRaw },
+    { data: todayInvalRaw },
+    { data: todayJournals },
+    { data: yesterdaySchedulesRaw },
+    { data: yesterdayJournals },
+  ] = await Promise.all([
+    activeYear
+      ? supabase
+          .from("lesson_hours")
+          .select("*")
+          .eq("academic_year_id", activeYear.id)
+          .order("slot_number")
+      : Promise.resolve({ data: [] }),
+    activeYear
+      ? supabase
+          .from("schedules")
+          .select(
+            "id, day_of_week, lesson_hour_start, lesson_hour_end, class_id, subject_id, classes(id, name, grade_level), subjects(id, name, code)"
+          )
+          .eq("academic_year_id", activeYear.id)
+          .eq("teacher_id", profile.id)
+          .eq("day_of_week", todayDow)
+          .eq("is_active", true)
+          .order("lesson_hour_start")
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from("journal_substitutions")
+      .select(
+        "id, schedule_id, reason, task_instruction, schedules(id, day_of_week, lesson_hour_start, lesson_hour_end, class_id, subject_id, classes(id, name, grade_level), subjects(id, name, code))"
+      )
+      .eq("date", today)
+      .eq("substitute_teacher_id", profile.id)
+      .neq("status", "cancelled"),
+    supabase
+      .from("journals")
+      .select("id, schedule_id, status, material_summary")
+      .eq("date", today)
+      .eq("teacher_id", profile.id),
+    activeYear
+      ? supabase
+          .from("schedules")
+          .select("id, classes(name), subjects(name)")
+          .eq("academic_year_id", activeYear.id)
+          .eq("teacher_id", profile.id)
+          .eq("day_of_week", yesterdayDow)
+          .eq("is_active", true)
+      : Promise.resolve({ data: [] }),
+    supabase
+      .from("journals")
+      .select("schedule_id, status")
+      .eq("date", yesterday)
+      .eq("teacher_id", profile.id)
+      .in("status", ["submitted", "validated"]),
+  ]);
 
   const hourMap = new Map(
     (lessonHours ?? []).map((h) => [h.slot_number as number, h])
   );
 
-  // Jadwal reguler guru hari ini
-  const { data: todaySchedulesRaw } = activeYear
-    ? await supabase
-        .from("schedules")
-        .select(
-          "id, day_of_week, lesson_hour_start, lesson_hour_end, class_id, subject_id, classes(id, name, grade_level), subjects(id, name, code)"
-        )
-        .eq("academic_year_id", activeYear.id)
-        .eq("teacher_id", profile.id)
-        .eq("day_of_week", todayDow)
-        .eq("is_active", true)
-        .order("lesson_hour_start")
-    : { data: [] };
-
-  // Jadwal inval yang ditugaskan kepada guru ini hari ini
-  const { data: todayInvalRaw } = await supabase
-    .from("journal_substitutions")
-    .select(
-      "id, schedule_id, reason, task_instruction, schedules(id, day_of_week, lesson_hour_start, lesson_hour_end, class_id, subject_id, classes(id, name, grade_level), subjects(id, name, code))"
-    )
-    .eq("date", today)
-    .eq("substitute_teacher_id", profile.id)
-    .neq("status", "cancelled");
-
-  // Jurnal guru hari ini
-  const { data: todayJournals } = await supabase
-    .from("journals")
-    .select("id, schedule_id, status, material_summary")
-    .eq("date", today)
-    .eq("teacher_id", profile.id);
-
   const journalBySchedule = new Map(
     (todayJournals ?? []).map((j) => [j.schedule_id as string, j])
   );
-
-  // Cek sesi tertunggak kemarin (jadwal kemarin yang belum punya jurnal submitted/validated)
-  const { data: yesterdaySchedulesRaw } = activeYear
-    ? await supabase
-        .from("schedules")
-        .select("id, classes(name), subjects(name)")
-        .eq("academic_year_id", activeYear.id)
-        .eq("teacher_id", profile.id)
-        .eq("day_of_week", yesterdayDow)
-        .eq("is_active", true)
-    : { data: [] };
-
-  const { data: yesterdayJournals } = await supabase
-    .from("journals")
-    .select("schedule_id, status")
-    .eq("date", yesterday)
-    .eq("teacher_id", profile.id)
-    .in("status", ["submitted", "validated"]);
 
   const doneYesterdaySet = new Set(
     (yesterdayJournals ?? []).map((j) => j.schedule_id as string)

@@ -1,8 +1,9 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, UserRole } from "@/types/database";
 
-export async function getCurrentProfile(): Promise<Profile | null> {
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   const supabase = await createClient();
   const {
     data: { user },
@@ -17,7 +18,7 @@ export async function getCurrentProfile(): Promise<Profile | null> {
     .single();
 
   return (profile as Profile | null) ?? null;
-}
+});
 
 export async function requireProfile(allowedRoles?: UserRole[]): Promise<Profile> {
   const profile = await getCurrentProfile();

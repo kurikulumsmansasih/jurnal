@@ -1,8 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import * as XLSX from "xlsx";
-import QRCode from "qrcode";
 import { FileSpreadsheet, Printer } from "lucide-react";
 import { formatIndonesianDate } from "@/lib/utils/date";
 import {
@@ -102,12 +100,16 @@ export function LaporanClient({
       selectedTeacher?.full_name ?? "Kolektif Sekolah"
     )}&jumlah=${filtered.length}`;
 
-    QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 })
+    import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 })
+      )
       .then(setQrDataUrl)
       .catch(() => undefined);
   }, [verifyCode, month, selectedTeacher, filtered.length]);
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const XLSX = await import("xlsx");
     const journalSheetData = filtered.map((j, idx) => {
       const absentCount = j.attendances.length;
       const presentPct =

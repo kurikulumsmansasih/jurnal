@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
-import * as XLSX from "xlsx";
 import {
   Building2,
   CalendarCog,
@@ -313,7 +312,8 @@ export function AdminPanel({
     }
   };
 
-  const downloadStudentTemplate = () => {
+  const downloadStudentTemplate = async () => {
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet([
       {
         kelas: classes[0]?.name ?? "X-1",
@@ -334,6 +334,7 @@ export function AdminPanel({
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      const XLSX = await import("xlsx");
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
       const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -390,7 +391,8 @@ export function AdminPanel({
     }
   };
 
-  const downloadScheduleTemplate = () => {
+  const downloadScheduleTemplate = async () => {
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet([
       {
         email_guru: profiles[0]?.email ?? "guru@smansasihsmart.online",
@@ -412,6 +414,7 @@ export function AdminPanel({
     const file = e.target.files?.[0];
     if (!file || !activeAy) return;
     try {
+      const XLSX = await import("xlsx");
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
       const sheet = wb.Sheets[wb.SheetNames[0]];
@@ -558,7 +561,8 @@ export function AdminPanel({
     }
   };
 
-  const downloadUserTemplate = () => {
+  const downloadUserTemplate = async () => {
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet([
       {
         nama_lengkap: "Drs. H. Ahmad Fauzi, M.Pd.",
@@ -585,6 +589,7 @@ export function AdminPanel({
     if (!file) return;
     setImportingUsers(true);
     try {
+      const XLSX = await import("xlsx");
       const buf = await file.arrayBuffer();
       const wb = XLSX.read(buf);
       const sheet = wb.Sheets[wb.SheetNames[0]];
