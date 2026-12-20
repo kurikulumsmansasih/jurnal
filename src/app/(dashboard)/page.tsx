@@ -40,10 +40,7 @@ interface ScheduleRow {
 
 export default async function BerandaPage() {
   const profile = await requireProfile();
-  if (profile.role === "admin") {
-    redirect("/admin");
-  }
-  if (profile.role === "kepala_sekolah") {
+  if (profile.role === "admin" || profile.role === "kepala_sekolah") {
     redirect("/monitoring");
   }
   const supabase = await createClient();
