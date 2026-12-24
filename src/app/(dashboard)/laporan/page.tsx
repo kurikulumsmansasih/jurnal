@@ -65,7 +65,7 @@ export default async function LaporanPage({
     journalQuery,
     supabase
       .from("profiles")
-      .select("id, full_name, nip_nuptk, signature_url")
+      .select("id, full_name, nip_nuptk, signature_url, role")
       .eq("is_active", true)
       .order("full_name"),
     supabase.from("classes").select("id, name").order("name"),
@@ -133,6 +133,20 @@ export default async function LaporanPage({
     };
   });
 
+  const allProfiles = (teachers ?? []) as {
+    id: string;
+    full_name: string;
+    nip_nuptk: string | null;
+    signature_url: string | null;
+    role: string;
+  }[];
+
+  const teachingProfiles = allProfiles.filter(
+    (p) => p.role !== "kepala_sekolah" && p.role !== "admin"
+  );
+  const headmasterProfile =
+    allProfiles.find((p) => p.role === "kepala_sekolah") ?? null;
+
   return (
     <div className="space-y-5">
       <div className="no-print">
@@ -148,8 +162,9 @@ export default async function LaporanPage({
         role={profile.role}
         currentUserId={profile.id}
         school={(school as School | null) ?? null}
+        headmaster={headmasterProfile}
         journals={journals}
-        teachers={(teachers ?? []) as never[]}
+        teachers={teachingProfiles}
         classes={(classes ?? []) as { id: string; name: string }[]}
         defaultMonth={activeMonth}
       />

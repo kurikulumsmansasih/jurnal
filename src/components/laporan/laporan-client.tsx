@@ -51,6 +51,7 @@ export function LaporanClient({
   role,
   currentUserId,
   school,
+  headmaster,
   journals,
   teachers,
   classes,
@@ -59,6 +60,11 @@ export function LaporanClient({
   role: UserRole;
   currentUserId: string;
   school: School | null;
+  headmaster?: {
+    full_name: string;
+    nip_nuptk: string | null;
+    signature_url: string | null;
+  } | null;
   journals: ReportJournalRow[];
   teachers: { id: string; full_name: string; nip_nuptk: string | null; signature_url: string | null }[];
   classes: { id: string; name: string }[];
@@ -94,8 +100,21 @@ export function LaporanClient({
     if (teacherFilter !== "all") {
       return teachers.find((t) => t.id === teacherFilter) ?? null;
     }
+    // Supervisor (kepala_sekolah / admin) yang melihat rekap kolektif TIDAK boleh tampil sebagai Guru
+    if (role === "kepala_sekolah" || role === "admin") {
+      return null;
+    }
     return teachers.find((t) => t.id === currentUserId) ?? null;
-  }, [teachers, teacherFilter, currentUserId]);
+  }, [teachers, teacherFilter, currentUserId, role]);
+
+  const headmasterName =
+    school?.headmaster_name || headmaster?.full_name || "Kepala Sekolah";
+  const headmasterNip = school?.headmaster_nip || headmaster?.nip_nuptk || "-";
+  const headmasterSignatureUrl = headmaster?.signature_url ?? null;
+  const hasValidatedJournal = useMemo(
+    () => filtered.some((j) => j.status === "validated"),
+    [filtered]
+  );
 
   const verifyCode = useMemo(() => {
     const base = `${month}-${teacherFilter}-${filtered.length}`;
@@ -329,10 +348,12 @@ export function LaporanClient({
                 : selectedTeacher?.full_name ?? "-"}
             </span>
           </div>
-          <div className="flex">
-            <span className="w-24 shrink-0 font-medium">NIP.</span>
-            <span>: {selectedTeacher?.nip_nuptk || "-"}</span>
-          </div>
+          {selectedTeacher && (
+            <div className="flex">
+              <span className="w-24 shrink-0 font-medium">NIP.</span>
+              <span>: {selectedTeacher.nip_nuptk || "-"}</span>
+            </div>
+          )}
         </div>
 
         {/* Tabel Jurnal Terstruktur */}
@@ -461,49 +482,79 @@ export function LaporanClient({
           </table>
         </div>
 
-        {/* Spesimen Tanda Tangan Kepala Sekolah & Guru */}
-        <div className="mt-8 grid grid-cols-2 gap-8 text-xs">
+        {/* Spesimen Tanda Tangan / Pengesahan Kepala Sekolah (Supervisor) & Guru */}
+        <div
+          className={`mt-8 grid gap-8 text-xs ${
+            selectedTeacher ? "grid-cols-2" : "grid-cols-1"
+          }`}
+        >
           <div className="text-center">
-            <p>Mengetahui,</p>
+            <p>Mengetahui &amp; Mengesahkan,</p>
             <p className="font-semibold">Kepala Sekolah</p>
-            <div className="my-2 flex h-16 items-center justify-center">
-              <span className="text-[10px] italic text-slate-400">
-                Terverifikasi Digital
-              </span>
-            </div>
-            <p className="font-semibold underline">
-              {school?.headmaster_name || "Kepala Sekolah"}
-            </p>
-            <p className="text-[11px] text-slate-600">
-              NIP. {school?.headmaster_nip || "-"}
-            </p>
-          </div>
-
-          <div className="text-center">
-            <p>Sumberasih, {formatIndonesianDate(new Date().toISOString().slice(0, 10))}</p>
-            <p className="font-semibold">Guru Mata Pelajaran</p>
-            <div className="my-2 flex h-16 items-center justify-center">
-              {selectedTeacher?.signature_url ? (
+            <div className="my-2 flex h-20 flex-col items-center justify-center gap-1">
+              {headmasterSignatureUrl ? (
                 <img
-                  src={selectedTeacher.signature_url}
-                  alt="TTD Guru"
+                  src={headmasterSignatureUrl}
+                  alt="TTD / Barcode Pengesahan Kepala Sekolah"
                   loading="lazy"
                   decoding="async"
                   className="max-h-16 object-contain"
                 />
+              ) : qrDataUrl && hasValidatedJournal ? (
+                <>
+                  <img
+                    src={qrDataUrl}
+                    alt="QR Pengesahan Kepala Sekolah"
+                    loading="lazy"
+                    decoding="async"
+                    className="h-16 w-16"
+                  />
+                  <span className="text-[9px] font-medium text-emerald-700">
+                    Disahkan Secara Digital
+                  </span>
+                </>
               ) : (
                 <span className="text-[10px] italic text-slate-400">
-                  (Belum unggah TTD)
+                  {hasValidatedJournal
+                    ? "Disahkan Secara Digital"
+                    : "(Menunggu Pengesahan Kepala Sekolah)"}
                 </span>
               )}
             </div>
-            <p className="font-semibold underline">
-              {selectedTeacher?.full_name || "Guru Pengampu"}
-            </p>
-            <p className="text-[11px] text-slate-600">
-              NIP/NUPTK. {selectedTeacher?.nip_nuptk || "-"}
-            </p>
+            <p className="font-semibold underline">{headmasterName}</p>
+            <p className="text-[11px] text-slate-600">NIP. {headmasterNip}</p>
           </div>
+
+          {selectedTeacher && (
+            <div className="text-center">
+              <p>
+                Sumberasih,{" "}
+                {formatIndonesianDate(new Date().toISOString().slice(0, 10))}
+              </p>
+              <p className="font-semibold">Guru Mata Pelajaran</p>
+              <div className="my-2 flex h-20 items-center justify-center">
+                {selectedTeacher.signature_url ? (
+                  <img
+                    src={selectedTeacher.signature_url}
+                    alt="TTD Guru"
+                    loading="lazy"
+                    decoding="async"
+                    className="max-h-16 object-contain"
+                  />
+                ) : (
+                  <span className="text-[10px] italic text-slate-400">
+                    (Belum unggah TTD)
+                  </span>
+                )}
+              </div>
+              <p className="font-semibold underline">
+                {selectedTeacher.full_name}
+              </p>
+              <p className="text-[11px] text-slate-600">
+                NIP/NUPTK. {selectedTeacher.nip_nuptk || "-"}
+              </p>
+            </div>
+          )}
         </div>
       </div>
     </div>
