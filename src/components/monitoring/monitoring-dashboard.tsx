@@ -332,7 +332,7 @@ export function MonitoringDashboard({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Live indicator */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300">
@@ -369,69 +369,69 @@ export function MonitoringDashboard({
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Keterisian Hari Ini</CardDescription>
-            <CardTitle className="text-2xl text-[#297bbf] dark:text-[#60a5fa]">
-              {stats.completion_rate}%
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-slate-500">
-            {stats.filled_journals} dari {stats.total_schedules} sesi terjadwal
-          </CardContent>
+      {/* KPI Cards (Ringkas & Rapi) */}
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+        <Card className="p-3.5">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+            Keterisian Hari Ini
+          </p>
+          <p className="mt-1 text-2xl font-bold leading-none text-[#297bbf] dark:text-[#60a5fa]">
+            {stats.completion_rate}%
+          </p>
+          <p className="mt-1.5 truncate text-[11px] text-slate-500">
+            {stats.filled_journals} dari {stats.total_schedules} sesi
+          </p>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Draft Berjalan</CardDescription>
-            <CardTitle className="text-2xl text-amber-600">
-              {stats.draft_journals}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-slate-500">
-            Menunggu dikirim oleh guru
-          </CardContent>
+        <Card className="p-3.5">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+            Draft Berjalan
+          </p>
+          <p className="mt-1 text-2xl font-bold leading-none text-amber-600">
+            {stats.draft_journals}
+          </p>
+          <p className="mt-1.5 truncate text-[11px] text-slate-500">
+            Menunggu dikirim
+          </p>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Inval / Piket Hari Ini</CardDescription>
-            <CardTitle className="text-2xl text-indigo-600">
-              {stats.substitutions}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-slate-500">
-            Sesi dengan guru pengganti/tugas
-          </CardContent>
+        <Card className="p-3.5">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+            Inval / Piket
+          </p>
+          <p className="mt-1 text-2xl font-bold leading-none text-indigo-600">
+            {stats.substitutions}
+          </p>
+          <p className="mt-1.5 truncate text-[11px] text-slate-500">
+            Guru pengganti hari ini
+          </p>
         </Card>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>Deteksi Dini Alpa</CardDescription>
-            <CardTitle className="text-2xl text-rose-600">
-              {absentAlerts.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-slate-500">
-            Siswa Alpa &ge; 2 mapel hari ini
-          </CardContent>
+        <Card className="p-3.5">
+          <p className="text-[11px] font-medium text-slate-500 dark:text-zinc-400">
+            Deteksi Dini Alpa
+          </p>
+          <p className="mt-1 text-2xl font-bold leading-none text-rose-600">
+            {absentAlerts.length}
+          </p>
+          <p className="mt-1.5 truncate text-[11px] text-slate-500">
+            Alpa &ge; 2 mapel hari ini
+          </p>
         </Card>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid gap-4 lg:grid-cols-2">
         {/* Grafik Pola Kendala Kelas */}
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
               <BarChart3 className="h-4 w-4 text-emerald-600" />
-              <span>Pola Kendala & Situasi Kelas (30 Hari)</span>
+              <span>Pola Kendala &amp; Situasi Kelas (30 Hari)</span>
             </CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-1">
             {obstaclePatterns.length === 0 ? (
-              <p className="py-12 text-center text-sm text-slate-500">
+              <p className="py-6 text-center text-xs text-slate-500">
                 Belum ada data tag kendala pada rentang ini.
               </p>
             ) : (
@@ -442,19 +442,19 @@ export function MonitoringDashboard({
 
         {/* Deteksi Dini Ketidakhadiran */}
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+          <CardHeader className="p-4 pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm">
               <Users className="h-4 w-4 text-rose-600" />
               <span>Deteksi Dini Siswa Alpa (&ge; 2 Mapel Hari Ini)</span>
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs">
               Untuk ditindaklanjuti segera oleh Wali Kelas / BK.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-4 pt-2">
             {absentAlerts.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-10 text-center text-sm text-slate-500">
-                <CheckCircle2 className="mb-2 h-7 w-7 text-emerald-600" />
+              <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3.5 py-3 text-xs text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300">
+                <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
                 <span>Tidak ada siswa dengan Alpa berulang hari ini.</span>
               </div>
             ) : (

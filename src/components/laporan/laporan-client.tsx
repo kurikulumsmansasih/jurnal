@@ -299,48 +299,31 @@ export function LaporanClient({
       {/* Area Dokumen Resmi Ber-Kop Surat */}
       <div className="rounded-xl border border-slate-200 bg-white p-6 text-slate-900 shadow-xs print:border-0 print:p-0 print:shadow-none">
         {/* Kop Surat Resmi */}
-        <div className="flex items-center justify-between gap-4 border-b-2 border-slate-900 pb-4">
-          <div className="flex items-center gap-4">
-            {school?.logo_url ? (
-              <img
-                src={school.logo_url}
-                alt="Logo Sekolah"
-                loading="lazy"
-                decoding="async"
-                className="h-16 w-16 object-contain"
-              />
-            ) : (
-              <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-slate-300 text-xs font-bold text-slate-500">
-                LOGO
-              </div>
-            )}
-            <div className="whitespace-pre-line text-sm leading-snug">
-              <p className="font-bold uppercase">
-                {school?.letterhead_text ||
-                  `PEMERINTAH PROVINSI JAWA TIMUR\nDINAS PENDIDIKAN\n${
-                    school?.name ?? "SMA NEGERI 1 SUMBERASIH"
-                  }`}
-              </p>
-              <p className="text-xs text-slate-600">
-                {school?.address ?? "Kecamatan Sumberasih, Kabupaten Probolinggo"}{" "}
-                • NPSN: {school?.npsn ?? "20546500"}
-              </p>
-            </div>
-          </div>
-          {qrDataUrl && (
-            <div className="text-center">
-              <img
-                src={qrDataUrl}
-                alt="QR Verifikasi Dokumen"
-                loading="lazy"
-                decoding="async"
-                className="h-16 w-16"
-              />
-              <p className="mt-0.5 font-mono text-[9px] text-slate-500">
-                {verifyCode}
-              </p>
+        <div className="flex items-center gap-4 border-b-2 border-slate-900 pb-4">
+          {school?.logo_url ? (
+            <img
+              src={school.logo_url}
+              alt="Logo Sekolah"
+              loading="lazy"
+              decoding="async"
+              className="h-16 w-16 object-contain"
+            />
+          ) : (
+            <div className="flex h-16 w-16 items-center justify-center rounded-lg border border-slate-300 text-xs font-bold text-slate-500">
+              LOGO
             </div>
           )}
+          <div className="whitespace-pre-line text-sm leading-snug">
+            <p className="font-bold uppercase">
+              {school?.letterhead_text ||
+                `PEMERINTAH PROVINSI JAWA TIMUR\nDINAS PENDIDIKAN\n${
+                  school?.name ?? "SMA NEGERI 1 SUMBERASIH"
+                }`}
+            </p>
+            <p className="text-xs text-slate-600">
+              {school?.address ?? "Kecamatan Sumberasih, Kabupaten Probolinggo"}
+            </p>
+          </div>
         </div>
 
         <div className="mt-4 mb-2 text-center">

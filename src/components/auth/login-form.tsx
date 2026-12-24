@@ -83,7 +83,7 @@ function LoginFormInner({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 dark:bg-zinc-950">
+    <div className="flex min-h-screen flex-col bg-[#297bbf] dark:bg-[#1e5c91]">
       <main className="flex flex-1 flex-col items-center justify-center p-4 py-8">
         <div className="w-full max-w-md space-y-5">
           <div className="flex flex-col items-center text-center">
@@ -92,10 +92,10 @@ function LoginFormInner({
               alt={`Logo ${schoolName}`}
               className="mb-3 h-20 w-20 rounded-2xl object-contain"
             />
-            <h1 className="text-xl font-bold leading-tight tracking-tight text-slate-900 dark:text-zinc-100">
+            <h1 className="text-xl font-bold leading-tight tracking-tight text-white">
               JURNAL GURU
             </h1>
-            <p className="mt-0.5 text-sm font-bold leading-tight text-slate-700 dark:text-zinc-200">
+            <p className="mt-0.5 text-sm font-bold leading-tight text-white/95">
               {schoolName.toUpperCase()}
             </p>
           </div>
@@ -178,7 +178,7 @@ function LoginFormInner({
         </div>
       </main>
 
-      <footer className="mt-auto border-t border-slate-200/70 px-4 py-4 text-center text-xs text-slate-400 dark:border-zinc-800/70 dark:text-zinc-500">
+      <footer className="mt-auto border-t border-white/20 px-4 py-4 text-center text-xs text-white/90">
         © 2026 Mufazpedia. Seluruh hak cipta dilindungi.
       </footer>
     </div>
