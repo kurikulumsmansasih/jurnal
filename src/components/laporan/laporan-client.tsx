@@ -129,19 +129,34 @@ export function LaporanClient({
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL ||
       (typeof window !== "undefined" ? window.location.origin : "");
-    const verifyUrl = `${appUrl}/verifikasi?ref=${encodeURIComponent(
-      verifyCode
-    )}&periode=${encodeURIComponent(month)}&guru=${encodeURIComponent(
-      selectedTeacher?.full_name ?? "Kolektif Sekolah"
-    )}&jumlah=${filtered.length}`;
+    const endDateLabel = formatEndOfMonthIndonesianDate(month);
+    const params = new URLSearchParams({
+      ref: verifyCode,
+      periode: month,
+      guru: selectedTeacher?.full_name ?? "Seluruh Guru",
+      jumlah: String(filtered.length),
+      kepsek: headmasterName,
+      nip_kepsek: headmasterNip,
+      disahkan: endDateLabel,
+      status: hasValidatedJournal ? "sah" : "terdaftar",
+    });
+    const verifyUrl = `${appUrl}/verifikasi?${params.toString()}`;
 
     import("qrcode")
       .then(({ default: QRCode }) =>
-        QRCode.toDataURL(verifyUrl, { width: 120, margin: 1 })
+        QRCode.toDataURL(verifyUrl, { width: 160, margin: 1 })
       )
       .then(setQrDataUrl)
       .catch(() => undefined);
-  }, [verifyCode, month, selectedTeacher, filtered.length]);
+  }, [
+    verifyCode,
+    month,
+    selectedTeacher,
+    filtered.length,
+    headmasterName,
+    headmasterNip,
+    hasValidatedJournal,
+  ]);
 
   const handleExportExcel = async () => {
     const XLSX = await import("xlsx");
@@ -541,7 +556,7 @@ export function LaporanClient({
                 {selectedTeacher.full_name}
               </p>
               <p className="text-[11px] text-slate-600">
-                NIP/NUPTK. {selectedTeacher.nip_nuptk || "-"}
+                NIP. {selectedTeacher.nip_nuptk || "-"}
               </p>
             </div>
           </div>

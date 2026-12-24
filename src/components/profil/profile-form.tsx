@@ -184,7 +184,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
             <div>
               <CardTitle>Informasi Akun</CardTitle>
               <CardDescription>
-                Nama dan NIP/NUPTK akan tampil di jurnal dan laporan PDF.
+                Nama dan NIP akan tampil di jurnal dan laporan PDF.
               </CardDescription>
             </div>
             <Badge>{ROLE_LABELS[initialProfile.role]}</Badge>
