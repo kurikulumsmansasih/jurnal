@@ -10,7 +10,6 @@ import {
   CloudOff,
   Lightbulb,
   Lock,
-  Save,
   Send,
   Trash2,
   Users,
@@ -298,6 +297,24 @@ export function JournalForm({
     }));
   };
 
+  const resetFormState = () => {
+    setMeetingNumber(defaultMeetingNumber);
+    setTpIds([]);
+    setPrinciples(["berkesadaran", "bermakna"]);
+    setPhases(["memahami", "mengaplikasi"]);
+    setMaterialSummary("");
+    setActivitySummary("");
+    setOutcomeStatus("tercapai");
+    setNextMeetingNote("");
+    setObstacleTags(["Kondusif"]);
+    setReflectionNote("");
+    setPhotos([]);
+    setAttendanceMap({});
+    setAttendanceFilter("all");
+    setStudentSearch("");
+    setOfflineRestored(false);
+  };
+
   const resetAllPresent = () => {
     setAttendanceMap({});
     setAttendanceFilter("all");
@@ -512,12 +529,10 @@ export function JournalForm({
       }
 
       await deleteOfflineDraft(draftKey);
+      resetFormState();
       toast({
         type: "success",
-        title:
-          targetStatus === "submitted"
-            ? "Jurnal berhasil dikirim"
-            : "Draft jurnal disimpan",
+        title: "Jurnal berhasil dikirim",
       });
       router.push("/");
       router.refresh();
@@ -653,7 +668,6 @@ export function JournalForm({
               <MultiSelectDropdown
                 options={learningObjectives.map((tp) => ({
                   value: tp.id,
-                  badge: `[ATP #${tp.atp_order ?? 1}] ${tp.code}`,
                   label: tp.description,
                 }))}
                 selected={tpIds}
@@ -662,7 +676,7 @@ export function JournalForm({
                 searchable
                 accentColor="blue"
                 placeholder="Pilih Tujuan Pembelajaran (bisa lebih dari 1)..."
-                searchPlaceholder="Cari kode atau isi TP..."
+                searchPlaceholder="Cari isi TP..."
               />
             )}
           </div>
@@ -1247,15 +1261,6 @@ export function JournalForm({
             )}
           </p>
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={saving || uploadingPhoto}
-              onClick={() => handleSubmit("draft")}
-            >
-              <Save className="h-4 w-4" />
-              <span>Simpan Draft</span>
-            </Button>
             <Button
               type="button"
               disabled={saving || uploadingPhoto}

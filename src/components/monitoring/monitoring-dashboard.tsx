@@ -12,13 +12,14 @@ import {
   MessageSquarePlus,
   Radio,
   ShieldCheck,
+  Trash2,
   Users,
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatIndonesianDate } from "@/lib/utils/date";
 import { JOURNAL_STATUS_LABELS } from "@/lib/constants/curriculum";
-import type { JournalStatus } from "@/types/database";
+import type { JournalStatus, UserRole } from "@/types/database";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -82,6 +83,7 @@ export interface MonitoringJournalItem {
 }
 
 export function MonitoringDashboard({
+  userRole,
   authorId,
   authorSignatureUrl,
   today,
@@ -91,6 +93,7 @@ export function MonitoringDashboard({
   obstaclePatterns,
   recentJournals,
 }: {
+  userRole: UserRole;
   authorId: string;
   authorSignatureUrl: string | null;
   today: string;
@@ -103,6 +106,13 @@ export function MonitoringDashboard({
   const router = useRouter();
   const { toast } = useToast();
   const [liveConnected, setLiveConnected] = useState(false);
+  const canDeleteJournal =
+    userRole === "admin" || userRole === "kepala_sekolah";
+
+  // Hapus jurnal (admin / kepala sekolah)
+  const [deleteTarget, setDeleteTarget] =
+    useState<MonitoringJournalItem | null>(null);
+  const [deletingJournal, setDeletingJournal] = useState(false);
 
   // Detail modal (lazy-load kolom berat hanya saat dibuka untuk hemat egress)
   const [detailTarget, setDetailTarget] =
@@ -139,9 +149,9 @@ export function MonitoringDashboard({
       if (tpIds.length > 0) {
         const { data: tps } = await supabase
           .from("learning_objectives")
-          .select("code, description")
+          .select("description")
           .in("id", tpIds);
-        tpLabels = (tps ?? []).map((t) => `${t.code}: ${t.description}`);
+        tpLabels = (tps ?? []).map((t) => t.description as string);
       }
       setDetailData({
         tp_labels: tpLabels,
@@ -238,6 +248,34 @@ export function MonitoringDashboard({
       });
     } finally {
       setSubmittingFeedback(false);
+    }
+  };
+
+  const handleDeleteJournal = async () => {
+    if (!deleteTarget || !canDeleteJournal) return;
+    setDeletingJournal(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("journals")
+        .delete()
+        .eq("id", deleteTarget.id);
+      if (error) throw error;
+      toast({
+        type: "success",
+        title: "Riwayat jurnal berhasil dihapus",
+      });
+      setDeleteTarget(null);
+      router.refresh();
+    } catch {
+      toast({
+        type: "error",
+        title: "Gagal menghapus jurnal",
+        description:
+          "Pastikan akun memiliki izin hapus (jalankan migrasi 006 untuk Kepala Sekolah).",
+      });
+    } finally {
+      setDeletingJournal(false);
     }
   };
 
@@ -527,6 +565,18 @@ export function MonitoringDashboard({
                         : "Validasi"}
                     </span>
                   </Button>
+                  {canDeleteJournal && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setDeleteTarget(j)}
+                      className="border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span>Hapus</span>
+                    </Button>
+                  )}
                 </div>
               </div>
             ))}
@@ -679,6 +729,43 @@ export function MonitoringDashboard({
                 onClick={() => setDetailTarget(null)}
               >
                 Tutup
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Jurnal */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <h3 className="text-base font-semibold text-rose-600 dark:text-rose-400">
+              Hapus Riwayat Jurnal?
+            </h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-zinc-400">
+              Anda akan menghapus jurnal milik{" "}
+              <strong>{deleteTarget.teacher_name}</strong> ({deleteTarget.class_name}{" "}
+              • {deleteTarget.subject_name},{" "}
+              {formatIndonesianDate(deleteTarget.date)}) beserta seluruh data
+              absensi dan umpan balik terkait. Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deletingJournal}
+                onClick={() => setDeleteTarget(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deletingJournal}
+                onClick={handleDeleteJournal}
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>{deletingJournal ? "Menghapus..." : "Ya, Hapus"}</span>
               </Button>
             </div>
           </div>

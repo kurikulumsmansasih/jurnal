@@ -75,7 +75,7 @@ export default async function LaporanPage({
 
   const tpLabelMap = new Map<string, string>();
   for (const tp of tpRows ?? []) {
-    tpLabelMap.set(tp.id as string, `${tp.code}: ${tp.description}`);
+    tpLabelMap.set(tp.id as string, tp.description as string);
   }
 
   const classStudentCount = new Map<string, number>();

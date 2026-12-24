@@ -135,6 +135,7 @@ export default async function MonitoringPage() {
       </div>
 
       <MonitoringDashboard
+        userRole={profile.role}
         authorId={profile.id}
         authorSignatureUrl={profile.signature_url}
         today={today}
