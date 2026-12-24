@@ -30,7 +30,7 @@ export default async function LaporanPage({
   const journalQuery = supabase
     .from("journals")
     .select(
-      "id, date, meeting_number, teacher_id, class_id, material_summary, activity_summary, outcome_status, status, profiles:teacher_id(full_name, nip_nuptk, signature_url), classes(name), subjects(name), journal_attendance(status, note, students(full_name, nis))"
+      "id, date, meeting_number, teacher_id, class_id, tp_ids, learning_principles, learning_phases, material_summary, activity_summary, outcome_status, obstacle_tags, reflection_note, photo_urls, status, profiles:teacher_id(full_name, nip_nuptk, signature_url), classes(name), subjects(name), journal_attendance(status, note, students(full_name, nis))"
     )
     .order("date", { ascending: false })
     .limit(300);
@@ -53,6 +53,7 @@ export default async function LaporanPage({
     { data: teachers },
     { data: classes },
     { data: studentsRaw },
+    { data: tpRows },
   ] = await Promise.all([
     supabase
       .from("schools")
@@ -69,7 +70,13 @@ export default async function LaporanPage({
       .order("full_name"),
     supabase.from("classes").select("id, name").order("name"),
     supabase.from("students").select("class_id").eq("is_active", true),
+    supabase.from("learning_objectives").select("id, code, description"),
   ]);
+
+  const tpLabelMap = new Map<string, string>();
+  for (const tp of tpRows ?? []) {
+    tpLabelMap.set(tp.id as string, `${tp.code}: ${tp.description}`);
+  }
 
   const classStudentCount = new Map<string, number>();
   for (const s of studentsRaw ?? []) {
@@ -107,6 +114,14 @@ export default async function LaporanPage({
       material_summary: j.material_summary,
       activity_summary: j.activity_summary,
       outcome_status: j.outcome_status,
+      tp_labels: ((j.tp_ids as string[] | null) ?? []).map(
+        (id) => tpLabelMap.get(id) ?? id
+      ),
+      learning_principles: (j.learning_principles as string[] | null) ?? [],
+      learning_phases: (j.learning_phases as string[] | null) ?? [],
+      obstacle_tags: (j.obstacle_tags as string[] | null) ?? [],
+      reflection_note: (j.reflection_note as string | null) ?? "",
+      photo_urls: (j.photo_urls as string[] | null) ?? [],
       status: j.status as JournalStatus,
       student_total: classStudentCount.get(j.class_id) ?? 0,
       attendances: atts.map((a) => ({

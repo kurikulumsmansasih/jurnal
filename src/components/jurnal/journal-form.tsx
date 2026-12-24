@@ -43,6 +43,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { MultiSelectDropdown } from "@/components/ui/multi-select";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import { useToast } from "@/components/ui/toast";
 
 interface JournalFormProps {
@@ -149,6 +150,7 @@ export function JournalForm({
 
   const [attendanceFilter, setAttendanceFilter] = useState<"all" | "absent">("all");
   const [studentSearch, setStudentSearch] = useState("");
+  const debouncedStudentSearch = useDebounce(studentSearch, 300);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [offlineRestored, setOfflineRestored] = useState(false);
@@ -244,7 +246,7 @@ export function JournalForm({
   ]);
 
   const filteredStudents = useMemo(() => {
-    const q = studentSearch.trim().toLowerCase();
+    const q = debouncedStudentSearch.trim().toLowerCase();
     return students.filter((s) => {
       if (attendanceFilter === "absent" && !attendanceMap[s.id]) return false;
       if (!q) return true;
@@ -253,7 +255,7 @@ export function JournalForm({
         (s.nis ?? "").toLowerCase().includes(q)
       );
     });
-  }, [students, studentSearch, attendanceFilter, attendanceMap]);
+  }, [students, debouncedStudentSearch, attendanceFilter, attendanceMap]);
 
   const attendanceCounts = useMemo(() => {
     const counts = {
@@ -536,6 +538,7 @@ export function JournalForm({
       <div className="flex items-center justify-between gap-2">
         <Link
           href="/"
+          prefetch={false}
           className="inline-flex min-h-[40px] items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -625,7 +628,8 @@ export function JournalForm({
             <CardTitle>1. Tujuan & Standar Proses (Permendikdasmen 1/2026)</CardTitle>
             <Link
               href="/tp"
-              className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+              prefetch={false}
+              className="text-xs font-medium text-[#297bbf] hover:underline dark:text-[#60a5fa]"
             >
               + Kelola Bank TP
             </Link>

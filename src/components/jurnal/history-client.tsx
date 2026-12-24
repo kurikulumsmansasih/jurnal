@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 
 export interface HistoryJournalRow {
   id: string;
@@ -51,6 +52,7 @@ export function HistoryClient({
   const [statusFilter, setStatusFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("");
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounce(search, 350);
 
   // Modal Salin ke Kelas Paralel
   const [copySource, setCopySource] = useState<HistoryJournalRow | null>(null);
@@ -80,14 +82,16 @@ export function HistoryClient({
       if (statusFilter !== "all" && j.status !== statusFilter) return false;
       if (monthFilter && !j.date.startsWith(monthFilter)) return false;
       if (
-        search.trim() &&
-        !j.material_summary.toLowerCase().includes(search.trim().toLowerCase())
+        debouncedSearch.trim() &&
+        !j.material_summary
+          .toLowerCase()
+          .includes(debouncedSearch.trim().toLowerCase())
       ) {
         return false;
       }
       return true;
     });
-  }, [journals, classFilter, subjectFilter, statusFilter, monthFilter, search]);
+  }, [journals, classFilter, subjectFilter, statusFilter, monthFilter, debouncedSearch]);
 
   const parallelOptions = useMemo(() => {
     if (!copySource) return [];
@@ -213,6 +217,7 @@ export function HistoryClient({
 
                 <div className="flex flex-wrap items-center gap-2">
                   <Link
+                    prefetch={false}
                     href={
                       j.schedule_id
                         ? `/jurnal/isi?scheduleId=${j.schedule_id}&date=${j.date}`

@@ -33,3 +33,18 @@ CREATE INDEX IF NOT EXISTS idx_tp_ay_subject_grade_active
 -- 8. Profil aktif berdasarkan role & nama (dipakai di Piket, Laporan, Admin, Bank TP)
 CREATE INDEX IF NOT EXISTS idx_profiles_active_role
   ON public.profiles (is_active, role, full_name);
+
+-- 9. Filter status keterlaksanaan pembelajaran & riwayat guru per tahun ajaran
+CREATE INDEX IF NOT EXISTS idx_journals_outcome_status
+  ON public.journals (outcome_status, date DESC);
+
+CREATE INDEX IF NOT EXISTS idx_journals_teacher_ay_date
+  ON public.journals (teacher_id, academic_year_id, date DESC);
+
+-- 10. GIN index untuk pencarian & agregasi TP/ATP pada kolom tp_ids (uuid[])
+CREATE INDEX IF NOT EXISTS idx_journals_tp_ids_gin
+  ON public.journals USING GIN (tp_ids);
+
+-- 11. Optimasi RLS (catatan manual):
+-- Pada Supabase Free tier, gunakan `(select auth.uid())` alih-alih `auth.uid()`
+-- di dalam policy agar dievaluasi sekali per statement (InitPlan) dan hemat CPU DB.

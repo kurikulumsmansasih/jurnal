@@ -7,11 +7,13 @@ import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
+  Eye,
   Lock,
   MessageSquarePlus,
   Radio,
   ShieldCheck,
   Users,
+  X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { formatIndonesianDate } from "@/lib/utils/date";
@@ -101,6 +103,60 @@ export function MonitoringDashboard({
   const router = useRouter();
   const { toast } = useToast();
   const [liveConnected, setLiveConnected] = useState(false);
+
+  // Detail modal (lazy-load kolom berat hanya saat dibuka untuk hemat egress)
+  const [detailTarget, setDetailTarget] =
+    useState<MonitoringJournalItem | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailData, setDetailData] = useState<{
+    tp_labels: string[];
+    learning_principles: string[];
+    learning_phases: string[];
+    activity_summary: string;
+    outcome_status: string;
+    obstacle_tags: string[];
+    reflection_note: string;
+    photo_urls: string[];
+  } | null>(null);
+
+  const openDetailModal = async (j: MonitoringJournalItem) => {
+    setDetailTarget(j);
+    setDetailData(null);
+    setDetailLoading(true);
+    try {
+      const supabase = createClient();
+      const { data: row } = await supabase
+        .from("journals")
+        .select(
+          "tp_ids, learning_principles, learning_phases, activity_summary, outcome_status, obstacle_tags, reflection_note, photo_urls"
+        )
+        .eq("id", j.id)
+        .single();
+
+      if (!row) return;
+      const tpIds = (row.tp_ids as string[] | null) ?? [];
+      let tpLabels: string[] = [];
+      if (tpIds.length > 0) {
+        const { data: tps } = await supabase
+          .from("learning_objectives")
+          .select("code, description")
+          .in("id", tpIds);
+        tpLabels = (tps ?? []).map((t) => `${t.code}: ${t.description}`);
+      }
+      setDetailData({
+        tp_labels: tpLabels,
+        learning_principles: (row.learning_principles as string[] | null) ?? [],
+        learning_phases: (row.learning_phases as string[] | null) ?? [],
+        activity_summary: (row.activity_summary as string | null) ?? "",
+        outcome_status: (row.outcome_status as string | null) ?? "",
+        obstacle_tags: (row.obstacle_tags as string[] | null) ?? [],
+        reflection_note: (row.reflection_note as string | null) ?? "",
+        photo_urls: (row.photo_urls as string[] | null) ?? [],
+      });
+    } finally {
+      setDetailLoading(false);
+    }
+  };
 
   // Umpan balik & Validasi modal
   const [feedbackTarget, setFeedbackTarget] =
@@ -444,28 +500,190 @@ export function MonitoringDashboard({
                   </p>
                 </div>
 
-                <Button
-                  type="button"
-                  size="sm"
-                  variant={j.status === "validated" ? "outline" : "default"}
-                  onClick={() => {
-                    setFeedbackTarget(j);
-                    setFeedbackNote("");
-                    setValidateSession(true);
-                  }}
-                >
-                  <MessageSquarePlus className="h-4 w-4" />
-                  <span>
-                    {j.status === "validated"
-                      ? "Tambah Catatan"
-                      : "Beri Umpan Balik & Validasi"}
-                  </span>
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => openDetailModal(j)}
+                  >
+                    <Eye className="h-4 w-4" />
+                    <span>Detail</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={j.status === "validated" ? "outline" : "default"}
+                    onClick={() => {
+                      setFeedbackTarget(j);
+                      setFeedbackNote("");
+                      setValidateSession(true);
+                    }}
+                  >
+                    <MessageSquarePlus className="h-4 w-4" />
+                    <span>
+                      {j.status === "validated"
+                        ? "Tambah Catatan"
+                        : "Validasi"}
+                    </span>
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
         </CardContent>
       </Card>
+
+      {/* Modal Detail Lengkap Jurnal (Lazy-Loaded) */}
+      {detailTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <h3 className="text-base font-semibold">Detail Jurnal Mengajar</h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {formatIndonesianDate(detailTarget.date)} •{" "}
+                  {detailTarget.teacher_name} — {detailTarget.class_name} (
+                  {detailTarget.subject_name})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetailTarget(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-zinc-800"
+                aria-label="Tutup detail"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {detailLoading ? (
+              <div className="animate-pulse space-y-2 py-6">
+                <div className="h-4 w-3/4 rounded bg-slate-200 dark:bg-zinc-800" />
+                <div className="h-4 w-1/2 rounded bg-slate-200 dark:bg-zinc-800" />
+                <div className="h-16 w-full rounded bg-slate-100 dark:bg-zinc-800" />
+              </div>
+            ) : detailData ? (
+              <div className="mt-4 space-y-3 text-xs">
+                <div>
+                  <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                    Materi & Kegiatan
+                  </p>
+                  <p className="mt-0.5 text-slate-900 dark:text-zinc-100">
+                    {detailTarget.material_summary || "-"}
+                  </p>
+                  <p className="mt-0.5 text-slate-600 dark:text-zinc-400">
+                    {detailData.activity_summary || "-"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                    Tujuan Pembelajaran (TP/ATP)
+                  </p>
+                  {detailData.tp_labels.length > 0 ? (
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600 dark:text-zinc-400">
+                      {detailData.tp_labels.map((tp, idx) => (
+                        <li key={idx}>{tp}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-0.5 text-slate-500">-</p>
+                  )}
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                      Prinsip Pembelajaran
+                    </p>
+                    <p className="mt-0.5 capitalize text-slate-600 dark:text-zinc-400">
+                      {detailData.learning_principles.join(", ") || "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                      Pengalaman Belajar
+                    </p>
+                    <p className="mt-0.5 capitalize text-slate-600 dark:text-zinc-400">
+                      {detailData.learning_phases.join(", ") || "-"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                      Keterlaksanaan
+                    </p>
+                    <p className="mt-0.5 capitalize text-slate-600 dark:text-zinc-400">
+                      {detailData.outcome_status.replaceAll("_", " ") || "-"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                      Situasi & Kendala Kelas
+                    </p>
+                    <p className="mt-0.5 text-slate-600 dark:text-zinc-400">
+                      {detailData.obstacle_tags.join(", ") || "-"}
+                    </p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                    Catatan Refleksi
+                  </p>
+                  <p className="mt-0.5 text-slate-600 dark:text-zinc-400">
+                    {detailData.reflection_note || "-"}
+                  </p>
+                </div>
+
+                {detailData.photo_urls.length > 0 && (
+                  <div>
+                    <p className="mb-1.5 font-semibold text-slate-700 dark:text-zinc-300">
+                      Dokumentasi Foto ({detailData.photo_urls.length})
+                    </p>
+                    <div className="grid grid-cols-2 gap-2">
+                      {detailData.photo_urls.map((url, idx) => (
+                        <a
+                          key={url}
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="overflow-hidden rounded-lg border border-slate-200 dark:border-zinc-700"
+                        >
+                          <img
+                            src={url}
+                            alt={`Dokumentasi ${idx + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                            className="h-28 w-full object-cover"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="py-6 text-center text-xs text-slate-500">
+                Gagal memuat detail jurnal.
+              </p>
+            )}
+
+            <div className="mt-5 flex justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDetailTarget(null)}
+              >
+                Tutup
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Modal Umpan Balik */}
       {feedbackTarget && (

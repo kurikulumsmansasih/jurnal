@@ -36,6 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Select, Textarea } from "@/components/ui/input";
+import { useDebounce } from "@/lib/hooks/use-debounce";
 import { useToast } from "@/components/ui/toast";
 
 type AdminTab = "sekolah" | "akademik" | "jadwal" | "akun";
@@ -145,6 +146,7 @@ export function AdminPanel({
   const [savingSchedule, setSavingSchedule] = useState(false);
   const [schFilterDay, setSchFilterDay] = useState<string>("all");
   const [schSearch, setSchSearch] = useState("");
+  const debouncedSchSearch = useDebounce(schSearch, 300);
 
   const handleSaveSchool = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -571,7 +573,7 @@ export function AdminPanel({
     if (schFilterDay !== "all" && String(s.day_of_week) !== schFilterDay) {
       return false;
     }
-    const q = schSearch.trim().toLowerCase();
+    const q = debouncedSchSearch.trim().toLowerCase();
     if (!q) return true;
     return (
       (s.profiles?.full_name ?? "").toLowerCase().includes(q) ||

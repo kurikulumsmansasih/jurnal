@@ -27,6 +27,12 @@ export interface ReportJournalRow {
   material_summary: string;
   activity_summary: string;
   outcome_status: string;
+  tp_labels: string[];
+  learning_principles: string[];
+  learning_phases: string[];
+  obstacle_tags: string[];
+  reflection_note: string;
+  photo_urls: string[];
   status: JournalStatus;
   student_total: number;
   attendances: {
@@ -142,9 +148,15 @@ export function LaporanClient({
         Kelas: j.class_name,
         "Mata Pelajaran": j.subject_name,
         "Pertemuan Ke": j.meeting_number,
+        "TP / ATP": j.tp_labels.join(" | ") || "-",
+        "Prinsip Pembelajaran": j.learning_principles.join(", ") || "-",
+        "Pengalaman Belajar": j.learning_phases.join(", ") || "-",
         "Ringkasan Materi": j.material_summary,
         "Kegiatan Pembelajaran": j.activity_summary,
         Keterlaksanaan: j.outcome_status,
+        "Kendala / Situasi": j.obstacle_tags.join(", ") || "-",
+        Refleksi: j.reflection_note || "-",
+        "Dokumentasi (URL)": j.photo_urls.join(" | ") || "-",
         Status: JOURNAL_STATUS_LABELS[j.status],
         Hadir: presentCount,
         "Alpa (A)": countBy("alpa"),
@@ -361,6 +373,39 @@ export function LaporanClient({
                         <p className="mt-0.5 text-[11px] text-slate-600">
                           {j.activity_summary}
                         </p>
+                        {(j.tp_labels.length > 0 ||
+                          j.learning_principles.length > 0 ||
+                          j.learning_phases.length > 0) && (
+                          <div className="mt-1 space-y-0.5 border-t border-slate-200 pt-1 text-[10px] text-slate-600">
+                            {j.tp_labels.length > 0 && (
+                              <p>
+                                <strong>TP/ATP:</strong> {j.tp_labels.join("; ")}
+                              </p>
+                            )}
+                            {j.learning_principles.length > 0 && (
+                              <p>
+                                <strong>Prinsip:</strong>{" "}
+                                {j.learning_principles.join(", ")}
+                              </p>
+                            )}
+                            {j.learning_phases.length > 0 && (
+                              <p>
+                                <strong>Pengalaman:</strong>{" "}
+                                {j.learning_phases.join(", ")}
+                              </p>
+                            )}
+                          </div>
+                        )}
+                        {j.reflection_note && (
+                          <p className="mt-0.5 text-[10px] italic text-slate-500">
+                            Refleksi: {j.reflection_note}
+                          </p>
+                        )}
+                        {j.photo_urls.length > 0 && (
+                          <p className="mt-0.5 text-[10px] text-slate-500">
+                            Dokumentasi: {j.photo_urls.length} foto terlampir
+                          </p>
+                        )}
                       </td>
                       <td className="border border-slate-300 px-2 py-1.5">
                         <p className="font-semibold">{pct}% Hadir</p>

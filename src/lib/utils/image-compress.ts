@@ -67,11 +67,11 @@ export async function compressImageToWebP(
       );
     });
 
-  let quality = 0.82;
+  let quality = 0.75;
   let blob = await toWebPBlob(quality);
 
   while (blob.size > TARGET_MAX_BYTES && quality > 0.35) {
-    quality -= 0.12;
+    quality -= 0.1;
     blob = await toWebPBlob(quality);
   }
 

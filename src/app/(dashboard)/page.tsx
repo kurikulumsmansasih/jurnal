@@ -165,6 +165,7 @@ export default async function BerandaPage() {
           {profile.role === "waka_kurikulum" && (
             <Link
               href="/monitoring"
+              prefetch={false}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 text-sm font-medium text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
             >
               <LayoutDashboard className="h-4 w-4" />
@@ -174,6 +175,7 @@ export default async function BerandaPage() {
           {profile.role === "guru_piket" && (
             <Link
               href="/piket"
+              prefetch={false}
               className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-emerald-600 px-4 text-sm font-medium text-white hover:bg-emerald-700"
             >
               <UserCheck className="h-4 w-4" />
@@ -200,6 +202,7 @@ export default async function BerandaPage() {
                     <Link
                       key={s.id}
                       href={`/jurnal/isi?scheduleId=${s.id}&date=${yesterday}`}
+                      prefetch={false}
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 text-xs font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-700 dark:bg-zinc-900 dark:text-amber-200"
                     >
                       <span>{cls} • {sub}</span>
@@ -221,7 +224,8 @@ export default async function BerandaPage() {
           </h2>
           <Link
             href="/riwayat"
-            className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+            prefetch={false}
+            className="text-xs font-medium text-[#297bbf] hover:underline dark:text-[#60a5fa]"
           >
             Lihat Semua Riwayat →
           </Link>
@@ -292,6 +296,7 @@ export default async function BerandaPage() {
                     </p>
                     <Link
                       href={`/jurnal/isi?scheduleId=${s.id}&date=${today}`}
+                      prefetch={false}
                       className={`inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg px-4 text-sm font-medium transition-colors ${
                         !journal
                           ? "bg-emerald-600 text-white hover:bg-emerald-700"
@@ -350,6 +355,7 @@ export default async function BerandaPage() {
                     </p>
                     <Link
                       href={`/jurnal/isi?scheduleId=${s.id}&date=${today}&substitutionId=${inv.id}`}
+                      prefetch={false}
                       className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700"
                     >
                       <PlusCircle className="h-4 w-4" />
