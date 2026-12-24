@@ -140,7 +140,7 @@ export function classifySubjectGroup(s: Subject): SubjectGroupCategory {
   if (c === "INF") {
     return "Wajib";
   }
-  if (["FIS", "KIM", "BIO", "EKO", "SOS", "GEO", "SEJ", "ANT"].includes(c)) {
+  if (["FIS", "KIM", "BIO", "EKO", "SOS", "GEO", "ANT"].includes(c)) {
     return "Peminatan";
   }
   if (
@@ -163,26 +163,46 @@ const RAPOR_CODE_ORDER: Record<string, number> = {
   // Wajib
   PAI: 10,
   PAK: 11,
+  PAKAT: 12,
+  PAH: 13,
+  PAB: 14,
+  PAKH: 15,
   PANC: 20,
   PPKN: 20,
   BIN: 30,
   MAT: 40,
+  SEJ: 50,
   BIG: 60,
   PJOK: 70,
   INF: 80,
+  KKA: 82,
   SBD: 90,
+  SRUP: 91,
+  SMUS: 92,
+  STAR: 93,
+  STEA: 94,
   PKWU: 100,
-  // Peminatan IPA -> IPS
+  BJW: 110,
+  BMD: 111,
+  BK: 120,
+  // Peminatan IPA -> IPS -> Bahasa
   FIS: 210,
   KIM: 220,
   BIO: 230,
   EKO: 250,
   SOS: 260,
   GEO: 270,
-  SEJ: 275,
   ANT: 280,
-  // Tingkat Lanjut IPA -> IPS
+  BAR: 290,
+  BJP: 291,
+  BJR: 292,
+  BMN: 293,
+  BPR: 294,
+  BKR: 295,
+  // Tingkat Lanjut IPA -> IPS -> Bahasa
   MATL: 305,
+  BINL: 306,
+  BIGL: 307,
   FISL: 310,
   KIML: 320,
   BIOL: 330,

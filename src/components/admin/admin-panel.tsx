@@ -7,6 +7,7 @@ import {
   CalendarCog,
   Download,
   GraduationCap,
+  Pencil,
   Plus,
   Save,
   Sparkles,
@@ -135,6 +136,34 @@ export function AdminPanel({
   const [tpSubjectTarget, setTpSubjectTarget] = useState("all");
   const [tpGradeTarget, setTpGradeTarget] = useState("all");
   const [loadingAdminTp, setLoadingAdminTp] = useState(false);
+
+  // Edit & Hapus Siswa
+  const [editStudentTarget, setEditStudentTarget] =
+    useState<AdminStudentItem | null>(null);
+  const [editStudentForm, setEditStudentForm] = useState({
+    full_name: "",
+    nis: "",
+    nisn: "",
+    gender: "L" as "L" | "P",
+    class_id: "",
+  });
+  const [savingStudent, setSavingStudent] = useState(false);
+  const [deleteStudentTarget, setDeleteStudentTarget] =
+    useState<AdminStudentItem | null>(null);
+  const [deletingStudent, setDeletingStudent] = useState(false);
+
+  // Edit & Hapus Guru / Pengguna
+  const [editUserTarget, setEditUserTarget] = useState<Profile | null>(null);
+  const [editUserForm, setEditUserForm] = useState({
+    full_name: "",
+    nip_nuptk: "",
+    role: "guru" as UserRole,
+    is_active: true,
+    password: "",
+  });
+  const [savingUserEdit, setSavingUserEdit] = useState(false);
+  const [deleteUserTarget, setDeleteUserTarget] = useState<Profile | null>(null);
+  const [deletingUser, setDeletingUser] = useState(false);
 
   // Tambah Jadwal cepat & daftar jadwal default semester
   const [schTeacherId, setSchTeacherId] = useState(profiles[0]?.id ?? "");
@@ -583,6 +612,133 @@ export function AdminPanel({
       (s.classes?.name ?? "").toLowerCase().includes(q)
     );
   });
+
+  const openEditStudentModal = (st: AdminStudentItem) => {
+    setEditStudentTarget(st);
+    setEditStudentForm({
+      full_name: st.full_name,
+      nis: st.nis ?? "",
+      nisn: st.nisn ?? "",
+      gender: st.gender,
+      class_id: st.class_id,
+    });
+  };
+
+  const handleSaveStudentEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editStudentTarget || !editStudentForm.full_name.trim()) return;
+    setSavingStudent(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("students")
+        .update({
+          full_name: editStudentForm.full_name.trim(),
+          nis: editStudentForm.nis.trim() || null,
+          nisn: editStudentForm.nisn.trim() || null,
+          gender: editStudentForm.gender,
+          class_id: editStudentForm.class_id,
+        })
+        .eq("id", editStudentTarget.id);
+      if (error) throw error;
+      toast({ type: "success", title: "Data siswa diperbarui" });
+      setEditStudentTarget(null);
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal memperbarui data siswa" });
+    } finally {
+      setSavingStudent(false);
+    }
+  };
+
+  const handleDeleteStudent = async () => {
+    if (!deleteStudentTarget) return;
+    setDeletingStudent(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("students")
+        .delete()
+        .eq("id", deleteStudentTarget.id);
+      if (error) throw error;
+      toast({ type: "success", title: "Data siswa dihapus" });
+      setDeleteStudentTarget(null);
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal menghapus data siswa" });
+    } finally {
+      setDeletingStudent(false);
+    }
+  };
+
+  const openEditUserModal = (p: Profile) => {
+    setEditUserTarget(p);
+    setEditUserForm({
+      full_name: p.full_name,
+      nip_nuptk: p.nip_nuptk ?? "",
+      role: p.role,
+      is_active: p.is_active,
+      password: "",
+    });
+  };
+
+  const handleSaveUserEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editUserTarget || !editUserForm.full_name.trim()) return;
+    setSavingUserEdit(true);
+    try {
+      const res = await fetch("/api/admin/manage-user", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editUserTarget.id,
+          full_name: editUserForm.full_name.trim(),
+          nip_nuptk: editUserForm.nip_nuptk.trim() || null,
+          role: editUserForm.role,
+          is_active: editUserForm.is_active,
+          password: editUserForm.password.trim(),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Gagal memperbarui akun");
+      toast({ type: "success", title: "Data pengguna diperbarui" });
+      setEditUserTarget(null);
+      router.refresh();
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Gagal memperbarui pengguna",
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setSavingUserEdit(false);
+    }
+  };
+
+  const handleDeleteUser = async () => {
+    if (!deleteUserTarget) return;
+    setDeletingUser(true);
+    try {
+      const res = await fetch("/api/admin/manage-user", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: deleteUserTarget.id }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(json.error || "Gagal menghapus akun");
+      toast({ type: "success", title: "Akun pengguna dihapus" });
+      setDeleteUserTarget(null);
+      router.refresh();
+    } catch (err) {
+      toast({
+        type: "error",
+        title: "Gagal menghapus pengguna",
+        description: err instanceof Error ? err.message : undefined,
+      });
+    } finally {
+      setDeletingUser(false);
+    }
+  };
 
   const handleUpdateUser = async (
     userId: string,
@@ -1149,6 +1305,7 @@ export function AdminPanel({
                           <th className="px-3 py-2">NIS / NISN</th>
                           <th className="px-3 py-2">Kelas</th>
                           <th className="px-3 py-2">L/P</th>
+                          <th className="w-24 px-3 py-2 text-right">Aksi</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
@@ -1174,6 +1331,26 @@ export function AdminPanel({
                             </td>
                             <td className="px-3 py-1.5 text-slate-600 dark:text-zinc-300">
                               {st.gender}
+                            </td>
+                            <td className="px-3 py-1.5 text-right">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditStudentModal(st)}
+                                  aria-label={`Edit ${st.full_name}`}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteStudentTarget(st)}
+                                  aria-label={`Hapus ${st.full_name}`}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -1536,6 +1713,7 @@ export function AdminPanel({
                       <th className="px-3 py-2">Mapel</th>
                       <th className="px-3 py-2">Role</th>
                       <th className="px-3 py-2 text-right">Status</th>
+                      <th className="w-24 px-3 py-2 text-right">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
@@ -1632,6 +1810,28 @@ export function AdminPanel({
                                     : "Nonaktif"}
                               </Button>
                             </td>
+                            <td className="px-3 py-1.5 text-right">
+                              <div className="inline-flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditUserModal(p)}
+                                  aria-label={`Edit ${p.full_name || p.email}`}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                {!isProtectedAdmin && (
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeleteUserTarget(p)}
+                                    aria-label={`Hapus ${p.full_name || p.email}`}
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
                           </tr>
                         );
                       })}
@@ -1642,6 +1842,280 @@ export function AdminPanel({
           </Card>
         </div>
       )}
+      {/* Modal Edit Siswa */}
+      {editStudentTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <h3 className="text-base font-semibold">Edit Data Siswa</h3>
+            <form onSubmit={handleSaveStudentEdit} className="mt-4 space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Nama Lengkap *</label>
+                <Input
+                  required
+                  value={editStudentForm.full_name}
+                  onChange={(e) =>
+                    setEditStudentForm((f) => ({
+                      ...f,
+                      full_name: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">NIS</label>
+                  <Input
+                    value={editStudentForm.nis}
+                    onChange={(e) =>
+                      setEditStudentForm((f) => ({ ...f, nis: e.target.value }))
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">NISN</label>
+                  <Input
+                    value={editStudentForm.nisn}
+                    onChange={(e) =>
+                      setEditStudentForm((f) => ({ ...f, nisn: e.target.value }))
+                    }
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">Kelas</label>
+                  <Select
+                    value={editStudentForm.class_id}
+                    onChange={(e) =>
+                      setEditStudentForm((f) => ({
+                        ...f,
+                        class_id: e.target.value,
+                      }))
+                    }
+                  >
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">Jenis Kelamin</label>
+                  <Select
+                    value={editStudentForm.gender}
+                    onChange={(e) =>
+                      setEditStudentForm((f) => ({
+                        ...f,
+                        gender: e.target.value as "L" | "P",
+                      }))
+                    }
+                  >
+                    <option value="L">Laki-laki (L)</option>
+                    <option value="P">Perempuan (P)</option>
+                  </Select>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingStudent}
+                  onClick={() => setEditStudentTarget(null)}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={savingStudent}>
+                  {savingStudent ? "Menyimpan..." : "Simpan"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Hapus Siswa */}
+      {deleteStudentTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <h3 className="text-base font-semibold text-rose-600 dark:text-rose-400">
+              Hapus Data Siswa?
+            </h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-zinc-400">
+              Hapus <strong>{deleteStudentTarget.full_name}</strong> (
+              {deleteStudentTarget.classes?.name ?? "-"}) beserta riwayat
+              ketidakhadirannya? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deletingStudent}
+                onClick={() => setDeleteStudentTarget(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deletingStudent}
+                onClick={handleDeleteStudent}
+              >
+                {deletingStudent ? "Menghapus..." : "Ya, Hapus"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Edit Guru / Pengguna */}
+      {editUserTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <h3 className="text-base font-semibold">Edit Akun Pengguna</h3>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {editUserTarget.email}
+            </p>
+            <form onSubmit={handleSaveUserEdit} className="mt-4 space-y-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium">Nama Lengkap *</label>
+                <Input
+                  required
+                  value={editUserForm.full_name}
+                  onChange={(e) =>
+                    setEditUserForm((f) => ({
+                      ...f,
+                      full_name: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">NIP / NUPTK</label>
+                <Input
+                  value={editUserForm.nip_nuptk}
+                  onChange={(e) =>
+                    setEditUserForm((f) => ({
+                      ...f,
+                      nip_nuptk: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">Role</label>
+                  <Select
+                    value={editUserForm.role}
+                    disabled={
+                      editUserTarget.role === "admin" ||
+                      editUserTarget.id === currentUserId
+                    }
+                    onChange={(e) =>
+                      setEditUserForm((f) => ({
+                        ...f,
+                        role: e.target.value as UserRole,
+                      }))
+                    }
+                  >
+                    {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => (
+                      <option key={r} value={r}>
+                        {ROLE_LABELS[r]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium">Status</label>
+                  <Select
+                    value={editUserForm.is_active ? "active" : "inactive"}
+                    disabled={
+                      editUserTarget.role === "admin" ||
+                      editUserTarget.id === currentUserId
+                    }
+                    onChange={(e) =>
+                      setEditUserForm((f) => ({
+                        ...f,
+                        is_active: e.target.value === "active",
+                      }))
+                    }
+                  >
+                    <option value="active">Aktif</option>
+                    <option value="inactive">Nonaktif</option>
+                  </Select>
+                </div>
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium">
+                  Password Baru (opsional, min. 6 karakter)
+                </label>
+                <Input
+                  type="password"
+                  placeholder="Kosongkan jika tidak ingin mengubah"
+                  value={editUserForm.password}
+                  onChange={(e) =>
+                    setEditUserForm((f) => ({
+                      ...f,
+                      password: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={savingUserEdit}
+                  onClick={() => setEditUserTarget(null)}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={savingUserEdit}>
+                  {savingUserEdit ? "Menyimpan..." : "Simpan"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Hapus Guru / Pengguna */}
+      {deleteUserTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
+            <h3 className="text-base font-semibold text-rose-600 dark:text-rose-400">
+              Hapus Akun Pengguna?
+            </h3>
+            <p className="mt-2 text-xs text-slate-600 dark:text-zinc-400">
+              Hapus akun{" "}
+              <strong>
+                {deleteUserTarget.full_name || deleteUserTarget.email}
+              </strong>{" "}
+              ({deleteUserTarget.email}) dari sistem? Tindakan ini permanen dan
+              tidak dapat dibatalkan.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={deletingUser}
+                onClick={() => setDeleteUserTarget(null)}
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={deletingUser}
+                onClick={handleDeleteUser}
+              >
+                {deletingUser ? "Menghapus..." : "Ya, Hapus"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal Atur Mapel Guru */}
       {subjectModalUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
