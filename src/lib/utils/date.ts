@@ -33,6 +33,38 @@ export function formatIndonesianDate(dateStr: string): string {
   }).format(date);
 }
 
+/**
+ * Format tanggal ringkas dengan hari, contoh: "Jumat, 25/12/2026"
+ */
+export function formatShortIndonesianDate(dateStr: string): string {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  if (!y || !m || !d) return dateStr;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  const weekday = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "UTC",
+    weekday: "long",
+  }).format(date);
+  return `${weekday}, ${String(d).padStart(2, "0")}/${String(m).padStart(
+    2,
+    "0"
+  )}/${y}`;
+}
+
+/**
+ * Format bulan YYYY-MM menjadi "Bulan Desember 2026"
+ */
+export function formatIndonesianMonth(monthStr: string): string {
+  const [y, m] = monthStr.split("-").map(Number);
+  if (!y || !m) return monthStr || "Semua Periode";
+  const date = new Date(Date.UTC(y, m - 1, 1));
+  const label = new Intl.DateTimeFormat("id-ID", {
+    timeZone: "UTC",
+    month: "long",
+    year: "numeric",
+  }).format(date);
+  return `Bulan ${label}`;
+}
+
 export function getDayLabelFromDate(dateStr: string): string {
   const [y, m, d] = dateStr.split("-").map(Number);
   if (!y || !m || !d) return "";

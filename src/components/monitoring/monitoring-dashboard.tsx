@@ -251,6 +251,26 @@ export function MonitoringDashboard({
     }
   };
 
+  const handleUnvalidateJournal = async (j: MonitoringJournalItem) => {
+    if (!canDeleteJournal) return;
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("journals")
+        .update({ status: "submitted" })
+        .eq("id", j.id);
+      if (error) throw error;
+      toast({
+        type: "success",
+        title: "Validasi dibatalkan",
+        description: "Guru kini dapat mengedit kembali jurnal ini.",
+      });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal membatalkan validasi" });
+    }
+  };
+
   const handleDeleteJournal = async () => {
     if (!deleteTarget || !canDeleteJournal) return;
     setDeletingJournal(true);
@@ -565,6 +585,17 @@ export function MonitoringDashboard({
                         : "Validasi"}
                     </span>
                   </Button>
+                  {canDeleteJournal && j.status === "validated" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleUnvalidateJournal(j)}
+                      className="border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                    >
+                      <span>Batal Validasi</span>
+                    </Button>
+                  )}
                   {canDeleteJournal && (
                     <Button
                       type="button"

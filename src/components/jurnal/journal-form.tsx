@@ -42,6 +42,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
 import { MultiSelectDropdown } from "@/components/ui/multi-select";
+import { SingleSelectDropdown } from "@/components/ui/single-select";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { useToast } from "@/components/ui/toast";
 
@@ -71,6 +72,13 @@ interface PhotoPreviewMeta {
   compressionInfo?: string;
 }
 
+function generatePhotoId(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID();
+  }
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
 export function JournalForm({
   teacherId,
   teacherName,
@@ -97,7 +105,8 @@ export function JournalForm({
   const draftKey = scheduleId
     ? `${date}_${scheduleId}_${teacherId}`
     : `${date}_manual_${classId}_${subjectId}_${teacherId}`;
-  const isLocked = existingJournal?.is_locked ?? false;
+  const isValidated = existingJournal?.status === "validated";
+  const isLocked = (existingJournal?.is_locked ?? false) || isValidated;
 
   const [meetingNumber, setMeetingNumber] = useState<number>(
     existingJournal?.meeting_number ?? defaultMeetingNumber
@@ -212,7 +221,7 @@ export function JournalForm({
         next_meeting_note: nextMeetingNote,
         obstacle_tags: obstacleTags,
         reflection_note: reflectionNote,
-        photo_urls: photos.map((p) => p.url),
+        photo_urls: photos.map((p) => p.url).filter(Boolean),
         attendance: attendanceList,
         pending_sync: false,
         target_status: "draft",
@@ -330,22 +339,19 @@ export function JournalForm({
     });
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    slot: "siswa" | "guru"
+  ) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (photos.length >= 2) {
-      toast({
-        type: "error",
-        title: "Maksimal 2 foto",
-        description: "Hapus salah satu foto jika ingin mengganti.",
-      });
-      return;
-    }
+    const slotIndex = slot === "siswa" ? 0 : 1;
+    const slotLabel = slot === "siswa" ? "Foto Siswa" : "Foto Guru";
 
     setUploadingPhoto(true);
     try {
       const compressed = await compressImageToWebP(file, {
-        contextLabel: `${className} • ${subjectName}`,
+        contextLabel: `${className} • ${subjectName} • ${slotLabel}`,
         includeLocation: true,
         enabled: true,
       });
@@ -356,11 +362,8 @@ export function JournalForm({
       })`;
 
       const supabase = createClient();
-      const uniqueId =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID()
-          : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const filePath = `${teacherId}/${date}-${uniqueId}.webp`;
+      const uniqueId = generatePhotoId();
+      const filePath = `${teacherId}/${date}-${slot}-${uniqueId}.webp`;
       const { error } = await supabase.storage
         .from("journal-photos")
         .upload(filePath, compressed.blob, {
@@ -375,16 +378,27 @@ export function JournalForm({
         data: { publicUrl },
       } = supabase.storage.from("journal-photos").getPublicUrl(filePath);
 
-      setPhotos((prev) => [...prev, { url: publicUrl, compressionInfo: info }]);
+      setPhotos((prev) => {
+        const next = [...prev];
+        if (slotIndex === 0) {
+          next[0] = { url: publicUrl, compressionInfo: info };
+        } else {
+          if (!next[0]) {
+            next[0] = { url: "" };
+          }
+          next[1] = { url: publicUrl, compressionInfo: info };
+        }
+        return next;
+      });
       toast({
         type: "success",
-        title: "Foto dikompresi & diunggah",
+        title: `${slotLabel} dikompresi & diunggah`,
         description: info,
       });
     } catch {
       toast({
         type: "error",
-        title: "Gagal mengunggah foto",
+        title: `Gagal mengunggah ${slotLabel.toLowerCase()}`,
         description: "Pastikan koneksi stabil dan bucket 'journal-photos' aktif.",
       });
     } finally {
@@ -455,7 +469,7 @@ export function JournalForm({
         next_meeting_note: nextMeetingNote.trim(),
         obstacle_tags: obstacleTags,
         reflection_note: reflectionNote.trim(),
-        photo_urls: photos.map((p) => p.url),
+        photo_urls: photos.map((p) => p.url).filter(Boolean),
         attendance: attendanceEntries,
         pending_sync: true,
         target_status: targetStatus,
@@ -493,7 +507,7 @@ export function JournalForm({
           outcomeStatus === "tercapai" ? "" : nextMeetingNote.trim(),
         obstacle_tags: obstacleTags,
         reflection_note: reflectionNote.trim(),
-        photo_urls: photos.map((p) => p.url),
+        photo_urls: photos.map((p) => p.url).filter(Boolean),
         status: targetStatus,
       };
 
@@ -586,7 +600,9 @@ export function JournalForm({
         <div className="flex items-center gap-2.5 rounded-xl border border-slate-300 bg-slate-100 p-3.5 text-sm text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
           <Lock className="h-4 w-4 shrink-0" />
           <span>
-            Jurnal ini sudah dikunci (tutup buku bulanan) dan bersifat baca saja.
+            {isValidated
+              ? "Jurnal ini sudah divalidasi oleh Admin / Kepala Sekolah dan tidak dapat diedit kecuali validasinya dibatalkan."
+              : "Jurnal ini sudah dikunci (tutup buku bulanan) dan bersifat baca saja."}
           </span>
         </div>
       )}
@@ -775,10 +791,12 @@ export function JournalForm({
             </label>
             <Textarea
               required
+              rows={6}
               disabled={isLocked}
               value={activitySummary}
               onChange={(e) => setActivitySummary(e.target.value)}
               placeholder="Contoh: Apersepsi kontekstual, diskusi kelompok LKPD, presentasi hasil, dan refleksi singkat."
+              className="min-h-[160px] resize-y"
             />
           </div>
         </CardContent>
@@ -1128,31 +1146,19 @@ export function JournalForm({
         <CardContent className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-zinc-300">
-              Status Keterlaksanaan
+              Status Keterlaksanaan *
             </label>
-            <div className="grid gap-2 sm:grid-cols-3">
-              {OUTCOME_STATUS_OPTIONS.map((opt) => {
-                const selected = outcomeStatus === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() => setOutcomeStatus(opt.value)}
-                    className={`touch-target rounded-xl border p-3 text-left transition-colors ${
-                      selected
-                        ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/50"
-                        : "border-slate-200 bg-white hover:bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900"
-                    }`}
-                  >
-                    <p className="text-xs font-semibold">{opt.label}</p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-zinc-400">
-                      {opt.description}
-                    </p>
-                  </button>
-                );
-              })}
-            </div>
+            <SingleSelectDropdown
+              options={OUTCOME_STATUS_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+                description: opt.description,
+              }))}
+              value={outcomeStatus}
+              onChange={(val) => setOutcomeStatus(val as OutcomeStatus)}
+              disabled={isLocked}
+              placeholder="Pilih Status Keterlaksanaan (pilih satu)..."
+            />
           </div>
 
           {outcomeStatus !== "" && outcomeStatus !== "tercapai" && (
@@ -1203,58 +1209,97 @@ export function JournalForm({
             />
           </div>
 
-          {/* Upload Foto Terkompresi WebP + Watermark */}
+          {/* Upload Foto Terkompresi WebP + Watermark (2 Slot: Siswa & Guru) */}
           <div className="space-y-2">
             <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
-              Dokumentasi Kegiatan (Opsional, maks. 2 foto, otomatis dikompresi WebP &le; 120 KB + watermark waktu &amp; lokasi jika GPS aktif)
+              Dokumentasi Kegiatan (Opsional, otomatis dikompresi WebP &le; 120 KB + watermark waktu &amp; lokasi jika GPS aktif)
             </label>
-            <div className="flex flex-wrap items-start gap-3">
-              {photos.map((photo, idx) => (
-                <div
-                  key={photo.url}
-                  className="relative w-36 overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-zinc-800 dark:bg-zinc-900"
-                >
-                  <img
-                    src={photo.url}
-                    alt={`Dokumentasi ${idx + 1}`}
-                    loading="lazy"
-                    decoding="async"
-                    className="h-24 w-full object-cover"
-                  />
-                  {photo.compressionInfo && (
-                    <p className="truncate px-2 py-1 text-[10px] text-emerald-700 dark:text-emerald-400">
-                      {photo.compressionInfo}
-                    </p>
-                  )}
-                  {!isLocked && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPhotos((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-rose-600 text-white shadow"
-                      aria-label="Hapus foto"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              ))}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[
+                {
+                  slot: "siswa" as const,
+                  index: 0,
+                  title: "Foto Siswa",
+                  hint: "Kamera belakang (arah siswa)",
+                  capture: "environment" as const,
+                },
+                {
+                  slot: "guru" as const,
+                  index: 1,
+                  title: "Foto Guru Mengajar",
+                  hint: "Kamera depan (arah guru)",
+                  capture: "user" as const,
+                },
+              ].map((cfg) => {
+                const photo = photos[cfg.index]?.url ? photos[cfg.index] : null;
+                return (
+                  <div
+                    key={cfg.slot}
+                    className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-zinc-800 dark:bg-zinc-900/60"
+                  >
+                    <div className="mb-2">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                        {cfg.title}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                        {cfg.hint}
+                      </p>
+                    </div>
 
-              {!isLocked && photos.length < 2 && (
-                <label className="flex h-24 w-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
-                  <Camera className="h-5 w-5 text-emerald-600" />
-                  <span>{uploadingPhoto ? "Memproses..." : "Tambah Foto"}</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    className="hidden"
-                    disabled={uploadingPhoto}
-                    onChange={handlePhotoUpload}
-                  />
-                </label>
-              )}
+                    {photo ? (
+                      <div className="relative overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-zinc-700 dark:bg-zinc-900">
+                        <img
+                          src={photo.url}
+                          alt={cfg.title}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-36 w-full object-cover"
+                        />
+                        {photo.compressionInfo && (
+                          <p className="truncate px-2 py-1 text-[10px] text-emerald-700 dark:text-emerald-400">
+                            {photo.compressionInfo}
+                          </p>
+                        )}
+                        {!isLocked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPhotos((prev) => {
+                                const next = [...prev];
+                                next[cfg.index] = { url: "" };
+                                return next.filter(Boolean);
+                              })
+                            }
+                            className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-rose-600 text-white shadow"
+                            aria-label={`Hapus ${cfg.title}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    ) : !isLocked ? (
+                      <label className="flex h-28 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
+                        <Camera className="h-5 w-5 text-[#297bbf]" />
+                        <span>
+                          {uploadingPhoto ? "Memproses..." : `Ambil ${cfg.title}`}
+                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          capture={cfg.capture}
+                          className="hidden"
+                          disabled={uploadingPhoto}
+                          onChange={(e) => handlePhotoUpload(e, cfg.slot)}
+                        />
+                      </label>
+                    ) : (
+                      <div className="flex h-20 items-center justify-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-400 dark:border-zinc-800">
+                        Tidak ada foto
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </CardContent>

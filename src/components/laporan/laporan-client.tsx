@@ -3,7 +3,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { FileSpreadsheet, Printer } from "lucide-react";
-import { formatIndonesianDate } from "@/lib/utils/date";
+import {
+  formatIndonesianDate,
+  formatIndonesianMonth,
+  formatShortIndonesianDate,
+} from "@/lib/utils/date";
 import {
   ATTENDANCE_STATUS_OPTIONS,
   JOURNAL_STATUS_LABELS,
@@ -305,16 +309,30 @@ export function LaporanClient({
           )}
         </div>
 
-        <div className="my-4 text-center">
+        <div className="mt-4 mb-2 text-center">
           <h2 className="text-base font-bold uppercase tracking-wide">
             LAPORAN JURNAL MENGAJAR ELEKTRONIK
           </h2>
-          <p className="text-xs text-slate-600">
-            Periode: {month || "Semua"} •{" "}
-            {teacherFilter === "all"
-              ? "Rekap Kolektif Sekolah"
-              : `Pendidik: ${selectedTeacher?.full_name ?? "-"}`}
-          </p>
+        </div>
+
+        <div className="mb-3 space-y-0.5 text-left text-xs text-slate-800">
+          <div className="flex">
+            <span className="w-24 shrink-0 font-medium">Periode</span>
+            <span>: {month ? formatIndonesianMonth(month) : "Semua Periode"}</span>
+          </div>
+          <div className="flex">
+            <span className="w-24 shrink-0 font-medium">Nama Guru</span>
+            <span>
+              :{" "}
+              {teacherFilter === "all"
+                ? "Rekap Kolektif Sekolah"
+                : selectedTeacher?.full_name ?? "-"}
+            </span>
+          </div>
+          <div className="flex">
+            <span className="w-24 shrink-0 font-medium">NIP.</span>
+            <span>: {selectedTeacher?.nip_nuptk || "-"}</span>
+          </div>
         </div>
 
         {/* Tabel Jurnal Terstruktur */}
@@ -358,7 +376,7 @@ export function LaporanClient({
                         {idx + 1}
                       </td>
                       <td className="border border-slate-300 px-2 py-1.5 whitespace-nowrap">
-                        {formatIndonesianDate(j.date)}
+                        {formatShortIndonesianDate(j.date)}
                       </td>
                       <td className="border border-slate-300 px-2 py-1.5">
                         <p className="font-semibold">

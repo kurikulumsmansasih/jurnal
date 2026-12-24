@@ -227,7 +227,7 @@ export function HistoryClient({
                   >
                     <FileEdit className="h-3.5 w-3.5" />
                     <span>
-                      {j.is_locked
+                      {j.is_locked || j.status === "validated"
                         ? "Lihat"
                         : j.status === "draft"
                           ? "Lanjutkan Draft"
