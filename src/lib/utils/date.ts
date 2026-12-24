@@ -51,6 +51,24 @@ export function formatShortIndonesianDate(dateStr: string): string {
 }
 
 /**
+ * Format bulan YYYY-MM menjadi tanggal akhir bulan, contoh: "31 Desember 2026"
+ */
+export function formatEndOfMonthIndonesianDate(monthStr: string): string {
+  const [y, m] = monthStr.split("-").map(Number);
+  if (!y || !m) {
+    const today = getTodayWibDate();
+    return formatIndonesianDate(today).replace(/^[^,]+,\s*/, "");
+  }
+  const lastDay = new Date(Date.UTC(y, m, 0));
+  return new Intl.DateTimeFormat("id-ID", {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(lastDay);
+}
+
+/**
  * Format bulan YYYY-MM menjadi "Bulan Desember 2026"
  */
 export function formatIndonesianMonth(monthStr: string): string {
