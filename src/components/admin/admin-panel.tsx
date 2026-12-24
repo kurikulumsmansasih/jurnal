@@ -164,6 +164,8 @@ export function AdminPanel({
   const [savingUserEdit, setSavingUserEdit] = useState(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState<Profile | null>(null);
   const [deletingUser, setDeletingUser] = useState(false);
+  const [removedUserIds, setRemovedUserIds] = useState<string[]>([]);
+  const [removedStudentIds, setRemovedStudentIds] = useState<string[]>([]);
 
   // Tambah Jadwal cepat & daftar jadwal default semester
   const [schTeacherId, setSchTeacherId] = useState(profiles[0]?.id ?? "");
@@ -661,6 +663,7 @@ export function AdminPanel({
         .delete()
         .eq("id", deleteStudentTarget.id);
       if (error) throw error;
+      setRemovedStudentIds((prev) => [...prev, deleteStudentTarget.id]);
       toast({ type: "success", title: "Data siswa dihapus" });
       setDeleteStudentTarget(null);
       router.refresh();
@@ -726,7 +729,8 @@ export function AdminPanel({
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) throw new Error(json.error || "Gagal menghapus akun");
-      toast({ type: "success", title: "Akun pengguna dihapus" });
+      setRemovedUserIds((prev) => [...prev, deleteUserTarget.id]);
+      toast({ type: "success", title: "Akun pengguna berhasil dihapus" });
       setDeleteUserTarget(null);
       router.refresh();
     } catch (err) {
@@ -1276,6 +1280,7 @@ export function AdminPanel({
 
               {(() => {
                 const filteredStudents = students.filter((s) => {
+                  if (removedStudentIds.includes(s.id)) return false;
                   if (
                     studentClassFilter !== "all" &&
                     s.class_id !== studentClassFilter
@@ -1719,6 +1724,7 @@ export function AdminPanel({
                   <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
                     {profiles
                       .filter((p) => {
+                        if (removedUserIds.includes(p.id)) return false;
                         const q = userSearch.trim().toLowerCase();
                         if (!q) return true;
                         return (
@@ -1728,8 +1734,7 @@ export function AdminPanel({
                         );
                       })
                       .map((p) => {
-                        const isProtectedAdmin =
-                          p.role === "admin" || p.id === currentUserId;
+                        const isSelfAccount = p.id === currentUserId;
                         return (
                           <tr
                             key={p.id}
@@ -1772,7 +1777,7 @@ export function AdminPanel({
                             <td className="px-3 py-1.5">
                               <Select
                                 value={p.role}
-                                disabled={isProtectedAdmin}
+                                disabled={isSelfAccount}
                                 onChange={(e) =>
                                   handleUpdateUser(p.id, {
                                     role: e.target.value as UserRole,
@@ -1791,10 +1796,10 @@ export function AdminPanel({
                               <Button
                                 type="button"
                                 size="sm"
-                                disabled={isProtectedAdmin}
+                                disabled={isSelfAccount}
                                 title={
-                                  isProtectedAdmin
-                                    ? "Akun Admin dikunci agar tidak nonaktif"
+                                  isSelfAccount
+                                    ? "Akun yang sedang digunakan login"
                                     : undefined
                                 }
                                 variant={p.is_active ? "outline" : "destructive"}
@@ -1803,8 +1808,8 @@ export function AdminPanel({
                                   handleUpdateUser(p.id, { is_active: !p.is_active })
                                 }
                               >
-                                {isProtectedAdmin
-                                  ? "Terkunci"
+                                {isSelfAccount
+                                  ? "Sedang Login"
                                   : p.is_active
                                     ? "Aktif"
                                     : "Nonaktif"}
@@ -1820,7 +1825,7 @@ export function AdminPanel({
                                 >
                                   <Pencil className="h-3.5 w-3.5" />
                                 </button>
-                                {!isProtectedAdmin && (
+                                {!isSelfAccount && (
                                   <button
                                     type="button"
                                     onClick={() => setDeleteUserTarget(p)}

@@ -133,40 +133,50 @@ export async function DELETE(request: Request) {
     const { id } = parsed.data;
     if (id === auth.callerId) {
       return NextResponse.json(
-        { error: "Tidak dapat menghapus akun sendiri." },
+        { error: "Tidak dapat menghapus akun yang sedang digunakan login." },
         { status: 400 }
       );
     }
 
     const adminClient = createAdminClient();
-    const { data: targetProfile } = await adminClient
-      .from("profiles")
-      .select("email, role")
-      .eq("id", id)
-      .single();
 
+    // Hapus dari auth.users terlebih dahulu (jika ada)
+    const { error: deleteError } = await adminClient.auth.admin.deleteUser(id);
     if (
-      targetProfile &&
-      (targetProfile.email === "admin@smansasihsmart.online" ||
-        targetProfile.role === "admin")
+      deleteError &&
+      !deleteError.message.toLowerCase().includes("not found")
     ) {
+      console.error("deleteUser auth warning:", deleteError.message);
+    }
+
+    // Pastikan baris di public.profiles ikut terhapus (menangani baris yatim / duplikat)
+    const { error: profileDelError } = await adminClient
+      .from("profiles")
+      .delete()
+      .eq("id", id);
+
+    if (profileDelError) {
+      throw profileDelError;
+    }
+
+    // Verifikasi benar-benar terhapus
+    const { data: stillExists } = await adminClient
+      .from("profiles")
+      .select("id")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (stillExists) {
       return NextResponse.json(
-        { error: "Akun Admin tidak dapat dihapus." },
-        { status: 400 }
+        {
+          error:
+            "Akun masih ada di database (kemungkinan terkunci trigger DB). Hapus melalui SQL Editor Supabase.",
+        },
+        { status: 409 }
       );
     }
 
-    const { error: deleteError } = await adminClient.auth.admin.deleteUser(id);
-    if (deleteError) {
-      // Fallback jika baris yatim hanya ada di profiles tanpa auth.users
-      const { error: profileDelError } = await adminClient
-        .from("profiles")
-        .delete()
-        .eq("id", id);
-      if (profileDelError) throw deleteError;
-    }
-
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, deletedId: id });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Gagal menghapus akun pengguna.";
