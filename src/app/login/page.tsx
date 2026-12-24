@@ -6,7 +6,7 @@ import { ExternalLink, AlertTriangle, LogIn } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useIframeMode } from "@/lib/utils/iframe";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
 const emptySubscribe = () => () => {};
@@ -121,9 +121,6 @@ function LoginForm() {
         <Card>
           <CardHeader>
             <CardTitle>Masuk ke Akun</CardTitle>
-            <CardDescription>
-              Gunakan username dan password yang terdaftar di sekolah.
-            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleLogin} className="space-y-4">

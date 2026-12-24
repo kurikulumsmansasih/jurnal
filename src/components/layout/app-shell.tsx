@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -111,6 +111,24 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const inIframe = useIframeMode();
+  const [pendingNav, setPendingNav] = useState<{
+    href: string;
+    fromPathname: string;
+  } | null>(null);
+
+  const pendingHref =
+    pendingNav && pendingNav.fromPathname === pathname ? pendingNav.href : null;
+
+  const isNavActive = (href: string) => {
+    const target = pendingHref ?? pathname;
+    return href === "/" ? target === "/" : target.startsWith(href);
+  };
+
+  const handleNavClick = (href: string) => {
+    if (href !== pathname) {
+      setPendingNav({ href, fromPathname: pathname });
+    }
+  };
 
   const visibleItems = NAV_ITEMS.filter((item) =>
     item.roles.includes(profile.role)
@@ -156,16 +174,15 @@ export function AppShell({
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {visibleItems.map((item) => {
             const Icon = item.icon;
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+            const active = isNavActive(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch={true}
+                onClick={() => handleNavClick(item.href)}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all active:scale-[0.99]",
                   active
                     ? "bg-[#eff6fc] text-[#1a4f7d] dark:bg-[#297bbf]/20 dark:text-[#93c5fd]"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
@@ -203,8 +220,13 @@ export function AppShell({
         {/* Top Header */}
         <header
           suppressHydrationWarning
-          className="no-print sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/90 px-4 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/90"
+          className="no-print sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95"
         >
+          {pendingHref && (
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden bg-[#eff6fc] dark:bg-zinc-800">
+              <div className="h-full w-1/2 animate-pulse rounded-full bg-[#297bbf]" />
+            </div>
+          )}
           <div className="flex items-center gap-2.5 md:hidden">
             <img
               src="/icons/logo_jurnal.webp"
@@ -245,13 +267,13 @@ export function AppShell({
         <main
           className={cn(
             "mx-auto w-full max-w-6xl flex-1 pb-24 md:pb-8",
-            inIframe ? "p-3 sm:p-4" : "p-4 sm:p-6"
+            inIframe ? "p-3 sm:p-4" : "px-3 py-4 sm:p-6"
           )}
         >
           {children}
         </main>
 
-        <footer className="no-print border-t border-slate-200 px-4 py-3 text-center text-xs text-slate-400 dark:border-zinc-800 dark:text-zinc-500 pb-20 md:pb-3">
+        <footer className="no-print border-t border-slate-200 px-4 py-3 pb-24 text-center text-xs text-slate-400 dark:border-zinc-800 dark:text-zinc-500 md:pb-3">
           © 2026 Mufazpedia. Seluruh hak cipta dilindungi.
         </footer>
       </div>
@@ -259,20 +281,21 @@ export function AppShell({
       {/* Mobile Bottom Navigation */}
       <nav
         suppressHydrationWarning
-        className="no-print fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1 backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
+        className="no-print fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
       >
         {mobileItems.map((item) => {
           const Icon = item.icon;
-          const active =
-            item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+          const active = isNavActive(item.href);
           return (
             <Link
               key={item.href}
               href={item.href}
+              prefetch={true}
+              onClick={() => handleNavClick(item.href)}
               className={cn(
-                "flex min-h-[44px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-lg px-2 py-1 text-[11px] font-medium transition-colors",
+                "flex min-h-[48px] min-w-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-medium transition-all active:scale-95",
                 active
-                  ? "text-[#297bbf] dark:text-[#60a5fa]"
+                  ? "bg-[#eff6fc]/80 text-[#297bbf] dark:bg-[#297bbf]/15 dark:text-[#60a5fa]"
                   : "text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
               )}
             >

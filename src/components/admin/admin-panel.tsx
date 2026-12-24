@@ -10,6 +10,7 @@ import {
   Plus,
   Save,
   Sparkles,
+  Trash2,
   Upload,
   Users,
 } from "lucide-react";
@@ -50,6 +51,21 @@ export interface AdminStudentItem {
   classes: { name: string } | null;
 }
 
+export interface AdminScheduleItem {
+  id: string;
+  academic_year_id: string;
+  teacher_id: string;
+  subject_id: string;
+  class_id: string;
+  day_of_week: number;
+  lesson_hour_start: number;
+  lesson_hour_end: number;
+  is_active: boolean;
+  profiles: { full_name: string; email: string } | null;
+  subjects: { code: string; name: string } | null;
+  classes: { name: string } | null;
+}
+
 export function AdminPanel({
   currentUserId,
   school,
@@ -57,6 +73,7 @@ export function AdminPanel({
   classes,
   subjects,
   profiles,
+  schedules,
   schedulesCount,
   students,
 }: {
@@ -66,6 +83,7 @@ export function AdminPanel({
   classes: SchoolClass[];
   subjects: Subject[];
   profiles: Profile[];
+  schedules: AdminScheduleItem[];
   schedulesCount: number;
   students: AdminStudentItem[];
 }) {
@@ -117,13 +135,16 @@ export function AdminPanel({
   const [tpGradeTarget, setTpGradeTarget] = useState("all");
   const [loadingAdminTp, setLoadingAdminTp] = useState(false);
 
-  // Tambah Jadwal cepat
+  // Tambah Jadwal cepat & daftar jadwal default semester
   const [schTeacherId, setSchTeacherId] = useState(profiles[0]?.id ?? "");
   const [schSubjectId, setSchSubjectId] = useState(subjects[0]?.id ?? "");
   const [schClassId, setSchClassId] = useState(classes[0]?.id ?? "");
   const [schDow, setSchDow] = useState(1);
   const [schStart, setSchStart] = useState(1);
   const [schEnd, setSchEnd] = useState(2);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [schFilterDay, setSchFilterDay] = useState<string>("all");
+  const [schSearch, setSchSearch] = useState("");
 
   const handleSaveSchool = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -486,7 +507,8 @@ export function AdminPanel({
       if (error) throw error;
       toast({
         type: "success",
-        title: `${payload.length} jadwal berhasil diimpor`,
+        title: `${payload.length} jadwal berhasil disimpan`,
+        description: `Aktif sebagai jadwal default selama 1 semester (${activeAy.name} • ${activeAy.semester === "ganjil" ? "Ganjil" : "Genap"}).`,
       });
       router.refresh();
     } catch {
@@ -499,24 +521,66 @@ export function AdminPanel({
   const handleAddSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeAy || !schTeacherId || !schSubjectId || !schClassId) return;
+    setSavingSchedule(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("schedules").insert({
+        academic_year_id: activeAy.id,
+        teacher_id: schTeacherId,
+        subject_id: schSubjectId,
+        class_id: schClassId,
+        day_of_week: schDow,
+        lesson_hour_start: schStart,
+        lesson_hour_end: Math.max(schStart, schEnd),
+        is_active: true,
+      });
+      if (error) {
+        toast({ type: "error", title: "Gagal menambah jadwal" });
+        return;
+      }
+      toast({
+        type: "success",
+        title: "Jadwal tersimpan sebagai default 1 semester",
+        description: `Berlaku mingguan selama ${activeAy.name} • Semester ${activeAy.semester === "ganjil" ? "Ganjil" : "Genap"}.`,
+      });
+      router.refresh();
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
+
+  const handleDeleteSchedule = async (scheduleId: string) => {
     const supabase = createClient();
-    const { error } = await supabase.from("schedules").insert({
-      academic_year_id: activeAy.id,
-      teacher_id: schTeacherId,
-      subject_id: schSubjectId,
-      class_id: schClassId,
-      day_of_week: schDow,
-      lesson_hour_start: schStart,
-      lesson_hour_end: Math.max(schStart, schEnd),
-      is_active: true,
-    });
+    const { error } = await supabase
+      .from("schedules")
+      .delete()
+      .eq("id", scheduleId);
     if (error) {
-      toast({ type: "error", title: "Gagal menambah jadwal" });
+      toast({ type: "error", title: "Gagal menghapus jadwal" });
       return;
     }
-    toast({ type: "success", title: "Jadwal ditambahkan" });
+    toast({ type: "success", title: "Jadwal dihapus" });
     router.refresh();
   };
+
+  const activeSemesterSchedules = activeAy
+    ? schedules.filter((s) => s.academic_year_id === activeAy.id)
+    : schedules;
+
+  const filteredSchedules = activeSemesterSchedules.filter((s) => {
+    if (schFilterDay !== "all" && String(s.day_of_week) !== schFilterDay) {
+      return false;
+    }
+    const q = schSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (s.profiles?.full_name ?? "").toLowerCase().includes(q) ||
+      (s.profiles?.email ?? "").toLowerCase().includes(q) ||
+      (s.subjects?.name ?? "").toLowerCase().includes(q) ||
+      (s.subjects?.code ?? "").toLowerCase().includes(q) ||
+      (s.classes?.name ?? "").toLowerCase().includes(q)
+    );
+  });
 
   const handleUpdateUser = async (
     userId: string,
@@ -1124,9 +1188,24 @@ export function AdminPanel({
       {/* TAB 3: JADWAL PELAJARAN */}
       {tab === "jadwal" && (
         <div className="space-y-5">
+          {activeAy && (
+            <div className="rounded-xl border border-[#b9d9f3] bg-[#eff6fc] p-3.5 text-xs text-[#1a4f7d] dark:border-[#297bbf]/40 dark:bg-[#297bbf]/15 dark:text-[#93c5fd]">
+              <p className="font-semibold">
+                Jadwal Default 1 Semester — TA {activeAy.name} (Semester{" "}
+                {activeAy.semester === "ganjil" ? "Ganjil" : "Genap"})
+              </p>
+              <p className="mt-0.5 opacity-90">
+                Setiap jadwal yang ditambahkan atau diimpor di sini otomatis tersimpan di sistem dan menjadi jadwal mengajar mingguan default bagi seluruh guru, piket, dan monitoring selama 1 semester aktif.
+              </p>
+            </div>
+          )}
+
           <Card>
             <CardHeader>
-              <CardTitle>Tambah Jadwal Satuan ({schedulesCount} Jadwal Aktif)</CardTitle>
+              <CardTitle>
+                Tambah Jadwal Default Semester ({activeSemesterSchedules.length}{" "}
+                Jadwal Aktif)
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <form
@@ -1192,11 +1271,156 @@ export function AdminPanel({
                     title="Jam selesai"
                   />
                 </div>
-                <Button type="submit">
+                <Button type="submit" disabled={savingSchedule}>
                   <Plus className="h-4 w-4" />
-                  <span>Tambah</span>
+                  <span>{savingSchedule ? "Menyimpan..." : "Simpan"}</span>
                 </Button>
               </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <CardTitle>
+                    Daftar Jadwal Tersimpan ({filteredSchedules.length} /{" "}
+                    {schedulesCount})
+                  </CardTitle>
+                  <CardDescription>
+                    Jadwal mingguan aktif yang berlaku otomatis sepanjang semester ini.
+                  </CardDescription>
+                </div>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    placeholder="Cari guru / mapel / kelas..."
+                    value={schSearch}
+                    onChange={(e) => setSchSearch(e.target.value)}
+                    className="sm:w-56"
+                  />
+                  <Select
+                    value={schFilterDay}
+                    onChange={(e) => setSchFilterDay(e.target.value)}
+                    className="sm:w-36"
+                  >
+                    <option value="all">Semua Hari</option>
+                    {[1, 2, 3, 4, 5, 6].map((d) => (
+                      <option key={d} value={String(d)}>
+                        {DAY_OF_WEEK_LABELS[d]}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {filteredSchedules.length === 0 ? (
+                <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500 dark:border-zinc-700">
+                  Belum ada jadwal yang cocok untuk semester aktif ini.
+                </p>
+              ) : (
+                <>
+                  {/* Tampilan Mobile */}
+                  <div className="space-y-2 md:hidden">
+                    {filteredSchedules.map((s) => (
+                      <div
+                        key={s.id}
+                        className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 p-3 dark:border-zinc-800"
+                      >
+                        <div className="min-w-0 space-y-0.5 text-xs">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <Badge variant="default">
+                              {DAY_OF_WEEK_LABELS[s.day_of_week]}
+                            </Badge>
+                            <span className="font-semibold text-slate-600 dark:text-zinc-300">
+                              Jam {s.lesson_hour_start}
+                              {s.lesson_hour_end > s.lesson_hour_start
+                                ? `–${s.lesson_hour_end}`
+                                : ""}
+                            </span>
+                            <Badge variant="secondary">
+                              {s.classes?.name ?? "-"}
+                            </Badge>
+                          </div>
+                          <p className="pt-0.5 text-sm font-semibold text-slate-900 dark:text-zinc-100">
+                            {s.subjects?.name ?? "-"}
+                          </p>
+                          <p className="text-slate-500 dark:text-zinc-400">
+                            {s.profiles?.full_name || s.profiles?.email || "-"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteSchedule(s.id)}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
+                          aria-label="Hapus jadwal"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Tampilan Desktop */}
+                  <div className="hidden overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 md:block">
+                    <div className="overflow-x-auto">
+                      <table className="w-full border-collapse text-left text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-400">
+                            <th className="px-3 py-2.5">Hari</th>
+                            <th className="px-3 py-2.5">Jam Ke-</th>
+                            <th className="px-3 py-2.5">Kelas</th>
+                            <th className="px-3 py-2.5">Mata Pelajaran</th>
+                            <th className="px-3 py-2.5">Guru Pengampu</th>
+                            <th className="w-16 px-3 py-2.5 text-center">
+                              Aksi
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                          {filteredSchedules.map((s) => (
+                            <tr
+                              key={s.id}
+                              className="bg-white hover:bg-slate-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800/40"
+                            >
+                              <td className="px-3 py-2.5 font-medium">
+                                {DAY_OF_WEEK_LABELS[s.day_of_week]}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                {s.lesson_hour_start}
+                                {s.lesson_hour_end > s.lesson_hour_start
+                                  ? `–${s.lesson_hour_end}`
+                                  : ""}
+                              </td>
+                              <td className="px-3 py-2.5 font-semibold">
+                                {s.classes?.name ?? "-"}
+                              </td>
+                              <td className="px-3 py-2.5">
+                                {s.subjects?.name ?? "-"}
+                              </td>
+                              <td className="px-3 py-2.5 text-slate-600 dark:text-zinc-300">
+                                {s.profiles?.full_name ||
+                                  s.profiles?.email ||
+                                  "-"}
+                              </td>
+                              <td className="px-3 py-2.5 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteSchedule(s.id)}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                                  aria-label="Hapus jadwal"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
 

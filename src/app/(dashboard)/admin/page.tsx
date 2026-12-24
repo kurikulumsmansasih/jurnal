@@ -23,7 +23,7 @@ export default async function AdminPage() {
     { data: classes },
     { data: subjects },
     { data: profiles },
-    { count: schedulesCount },
+    { data: schedulesRaw },
     { data: students },
   ] = await Promise.all([
     supabase
@@ -55,8 +55,13 @@ export default async function AdminPage() {
       .order("full_name"),
     supabase
       .from("schedules")
-      .select("id", { count: "exact", head: true })
-      .eq("is_active", true),
+      .select(
+        "id, academic_year_id, teacher_id, subject_id, class_id, day_of_week, lesson_hour_start, lesson_hour_end, is_active, profiles:teacher_id(full_name, email), subjects(code, name), classes(name)"
+      )
+      .eq("is_active", true)
+      .order("day_of_week")
+      .order("lesson_hour_start")
+      .limit(1000),
     supabase
       .from("students")
       .select("id, class_id, nis, nisn, full_name, gender, is_active, classes(name)")
@@ -64,6 +69,8 @@ export default async function AdminPage() {
       .order("full_name")
       .limit(1500),
   ]);
+
+  const schedules = (schedulesRaw ?? []) as never[];
 
   return (
     <div className="space-y-5">
@@ -82,7 +89,8 @@ export default async function AdminPage() {
         classes={(classes ?? []) as SchoolClass[]}
         subjects={(subjects ?? []) as Subject[]}
         profiles={(profiles ?? []) as Profile[]}
-        schedulesCount={schedulesCount ?? 0}
+        schedules={schedules}
+        schedulesCount={schedules.length}
         students={(students ?? []) as never[]}
       />
     </div>

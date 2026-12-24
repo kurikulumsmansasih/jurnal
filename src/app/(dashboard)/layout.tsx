@@ -8,13 +8,11 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const profile = await requireProfile();
   const supabase = await createClient();
-  const { data: school } = await supabase
-    .from("schools")
-    .select("name")
-    .limit(1)
-    .maybeSingle();
+  const [profile, { data: school }] = await Promise.all([
+    requireProfile(),
+    supabase.from("schools").select("name").limit(1).maybeSingle(),
+  ]);
 
   return (
     <AppShell profile={profile} schoolName={school?.name ?? "SMA Negeri 1 Sumberasih"}>

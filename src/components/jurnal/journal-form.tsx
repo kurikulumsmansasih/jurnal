@@ -874,126 +874,241 @@ export function JournalForm({
                 : "Tidak ada siswa yang sesuai dengan pencarian."}
             </p>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-400">
-                      <th className="w-10 px-3 py-2.5 text-center">No</th>
-                      <th className="px-3 py-2.5">Nama Siswa</th>
-                      <th className="w-[235px] px-3 py-2.5">
-                        Status (H / A / I / S / D)
-                      </th>
-                      <th className="min-w-[200px] px-3 py-2.5">
-                        Keterangan Ketidakhadiran
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
-                    {filteredStudents.map((st, idx) => {
-                      const entry = attendanceMap[st.id];
-                      const statusMeta = entry
-                        ? ATTENDANCE_STATUS_OPTIONS.find(
-                            (o) => o.value === entry.status
-                          )
-                        : null;
+            <>
+              {/* Tampilan Mobile: Kartu Ringkas Tanpa Scroll Horizontal */}
+              <div className="space-y-2 md:hidden">
+                {filteredStudents.map((st, idx) => {
+                  const entry = attendanceMap[st.id];
+                  const statusMeta = entry
+                    ? ATTENDANCE_STATUS_OPTIONS.find(
+                        (o) => o.value === entry.status
+                      )
+                    : null;
 
-                      return (
-                        <tr
-                          key={st.id}
-                          className={
-                            entry
-                              ? "bg-amber-50/40 dark:bg-amber-950/15"
-                              : "bg-white hover:bg-slate-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800/40"
-                          }
-                        >
-                          <td className="px-3 py-2.5 text-center font-medium text-slate-500 dark:text-zinc-400">
-                            {idx + 1}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
-                              {st.full_name}
+                  return (
+                    <div
+                      key={st.id}
+                      className={`rounded-xl border p-3 transition-colors ${
+                        entry
+                          ? "border-amber-300 bg-amber-50/40 dark:border-amber-800 dark:bg-amber-950/20"
+                          : "border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+                            <span className="mr-1.5 text-xs text-slate-400">
+                              {idx + 1}.
+                            </span>
+                            {st.full_name}
+                          </p>
+                          {st.nis && (
+                            <p className="pl-5 text-[11px] text-slate-500 dark:text-zinc-400">
+                              NIS: {st.nis}
                             </p>
-                            {st.nis && (
-                              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                                NIS: {st.nis}
-                              </p>
-                            )}
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div
-                              className="inline-flex items-center gap-1"
-                              role="group"
-                              aria-label={`Status kehadiran ${st.full_name}`}
+                          )}
+                        </div>
+                        <span
+                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                            statusMeta
+                              ? statusMeta.badgeClass
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                          }`}
+                        >
+                          {statusMeta ? statusMeta.label : "Hadir"}
+                        </span>
+                      </div>
+
+                      <div
+                        className="mt-2.5 grid grid-cols-5 gap-1.5"
+                        role="group"
+                        aria-label={`Status kehadiran ${st.full_name}`}
+                      >
+                        <button
+                          type="button"
+                          disabled={isLocked}
+                          title="Hadir"
+                          aria-label="Hadir"
+                          aria-pressed={!entry}
+                          onClick={() => setStudentAbsent(st.id, "hadir")}
+                          className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold transition-all active:scale-95 disabled:opacity-60 ${
+                            !entry
+                              ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                              : "border-slate-200 bg-white text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                          }`}
+                        >
+                          H
+                        </button>
+                        {ATTENDANCE_STATUS_OPTIONS.map((opt) => {
+                          const isSelected = entry?.status === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              disabled={isLocked}
+                              title={opt.label}
+                              aria-label={opt.label}
+                              aria-pressed={isSelected}
+                              onClick={() => setStudentAbsent(st.id, opt.value)}
+                              className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold transition-all active:scale-95 disabled:opacity-60 ${
+                                isSelected
+                                  ? opt.activeClass
+                                  : "border-slate-200 bg-white text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                              }`}
                             >
-                              <button
-                                type="button"
-                                disabled={isLocked}
-                                title="Hadir"
-                                aria-label="Hadir"
-                                aria-pressed={!entry}
-                                onClick={() => setStudentAbsent(st.id, "hadir")}
-                                className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
-                                  !entry
-                                    ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
-                                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                                }`}
-                              >
-                                H
-                              </button>
-                              {ATTENDANCE_STATUS_OPTIONS.map((opt) => {
-                                const isSelected = entry?.status === opt.value;
-                                return (
-                                  <button
-                                    key={opt.value}
-                                    type="button"
-                                    disabled={isLocked}
-                                    title={opt.label}
-                                    aria-label={opt.label}
-                                    aria-pressed={isSelected}
-                                    onClick={() =>
-                                      setStudentAbsent(st.id, opt.value)
-                                    }
-                                    className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
-                                      isSelected
-                                        ? opt.activeClass
-                                        : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                                    }`}
-                                  >
-                                    {opt.shortLabel}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            {entry ? (
-                              <Input
-                                disabled={isLocked}
-                                placeholder={
-                                  statusMeta?.placeholder ??
-                                  "Alasan / keterangan ketidakhadiran..."
-                                }
-                                value={entry.note}
-                                onChange={(e) =>
-                                  setStudentNote(st.id, e.target.value)
-                                }
-                                aria-label={`Keterangan ketidakhadiran ${st.full_name}`}
-                                className="h-9 min-h-[36px] text-xs"
-                              />
-                            ) : (
-                              <span className="text-xs text-slate-400 dark:text-zinc-500">
-                                —
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                              {opt.shortLabel}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {entry && (
+                        <div className="mt-2.5">
+                          <Input
+                            disabled={isLocked}
+                            placeholder={
+                              statusMeta?.placeholder ??
+                              "Keterangan ketidakhadiran..."
+                            }
+                            value={entry.note}
+                            onChange={(e) =>
+                              setStudentNote(st.id, e.target.value)
+                            }
+                            aria-label={`Keterangan ketidakhadiran ${st.full_name}`}
+                            className="h-10 min-h-[40px] text-xs"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
-            </div>
+
+              {/* Tampilan Desktop/Tablet: Tabel Penuh */}
+              <div className="hidden overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 md:block">
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-400">
+                        <th className="w-10 px-3 py-2.5 text-center">No</th>
+                        <th className="px-3 py-2.5">Nama Siswa</th>
+                        <th className="w-[235px] px-3 py-2.5">
+                          Status (H / A / I / S / D)
+                        </th>
+                        <th className="min-w-[200px] px-3 py-2.5">
+                          Keterangan Ketidakhadiran
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                      {filteredStudents.map((st, idx) => {
+                        const entry = attendanceMap[st.id];
+                        const statusMeta = entry
+                          ? ATTENDANCE_STATUS_OPTIONS.find(
+                              (o) => o.value === entry.status
+                            )
+                          : null;
+
+                        return (
+                          <tr
+                            key={st.id}
+                            className={
+                              entry
+                                ? "bg-amber-50/40 dark:bg-amber-950/15"
+                                : "bg-white hover:bg-slate-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800/40"
+                            }
+                          >
+                            <td className="px-3 py-2.5 text-center font-medium text-slate-500 dark:text-zinc-400">
+                              {idx + 1}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+                                {st.full_name}
+                              </p>
+                              {st.nis && (
+                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                  NIS: {st.nis}
+                                </p>
+                              )}
+                            </td>
+                            <td className="px-3 py-2.5">
+                              <div
+                                className="inline-flex items-center gap-1"
+                                role="group"
+                                aria-label={`Status kehadiran ${st.full_name}`}
+                              >
+                                <button
+                                  type="button"
+                                  disabled={isLocked}
+                                  title="Hadir"
+                                  aria-label="Hadir"
+                                  aria-pressed={!entry}
+                                  onClick={() =>
+                                    setStudentAbsent(st.id, "hadir")
+                                  }
+                                  className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
+                                    !entry
+                                      ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                                      : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                                  }`}
+                                >
+                                  H
+                                </button>
+                                {ATTENDANCE_STATUS_OPTIONS.map((opt) => {
+                                  const isSelected =
+                                    entry?.status === opt.value;
+                                  return (
+                                    <button
+                                      key={opt.value}
+                                      type="button"
+                                      disabled={isLocked}
+                                      title={opt.label}
+                                      aria-label={opt.label}
+                                      aria-pressed={isSelected}
+                                      onClick={() =>
+                                        setStudentAbsent(st.id, opt.value)
+                                      }
+                                      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
+                                        isSelected
+                                          ? opt.activeClass
+                                          : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                                      }`}
+                                    >
+                                      {opt.shortLabel}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </td>
+                            <td className="px-3 py-2.5">
+                              {entry ? (
+                                <Input
+                                  disabled={isLocked}
+                                  placeholder={
+                                    statusMeta?.placeholder ??
+                                    "Alasan / keterangan ketidakhadiran..."
+                                  }
+                                  value={entry.note}
+                                  onChange={(e) =>
+                                    setStudentNote(st.id, e.target.value)
+                                  }
+                                  aria-label={`Keterangan ketidakhadiran ${st.full_name}`}
+                                  className="h-9 min-h-[36px] text-xs"
+                                />
+                              ) : (
+                                <span className="text-xs text-slate-400 dark:text-zinc-500">
+                                  —
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>
