@@ -22,7 +22,7 @@ import {
   OBSTACLE_QUICK_TAGS,
   OUTCOME_STATUS_OPTIONS,
 } from "@/lib/constants/curriculum";
-import { formatIndonesianDate, getDayLabelFromDate } from "@/lib/utils/date";
+import { formatIndonesianDate } from "@/lib/utils/date";
 import { compressImageToWebP, formatBytes } from "@/lib/utils/image-compress";
 import {
   deleteOfflineDraft,
@@ -593,29 +593,45 @@ export function JournalForm({
 
       {/* Auto-fill Konteks Sesi */}
       <Card className="border-emerald-200 bg-emerald-50/40 dark:border-emerald-900 dark:bg-emerald-950/20">
-        <CardContent className="grid gap-2 p-4 sm:grid-cols-2 md:grid-cols-4">
+        <CardContent className="grid grid-cols-2 gap-3 p-4 md:grid-cols-3 lg:grid-cols-6">
           <div>
             <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-zinc-400">
-              Kelas & Mapel
+              Kelas
             </p>
             <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
-              {className} • {subjectName}
+              {className}
             </p>
           </div>
           <div>
             <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-zinc-400">
-              Hari & Tanggal
+              Mata Pelajaran
             </p>
-            <p className="text-sm font-medium">
-              {getDayLabelFromDate(date)}, {formatIndonesianDate(date)}
+            <p className="text-sm font-bold text-slate-900 dark:text-zinc-100">
+              {subjectName}
             </p>
           </div>
           <div>
             <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-zinc-400">
-              Jam Pelajaran & Guru
+              Hari &amp; Tanggal
             </p>
-            <p className="text-sm font-medium">
-              {lessonHourLabel} • {teacherName}
+            <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+              {formatIndonesianDate(date)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+              Jam Pelajaran
+            </p>
+            <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+              {lessonHourLabel}
+            </p>
+          </div>
+          <div>
+            <p className="text-[11px] uppercase tracking-wide text-slate-500 dark:text-zinc-400">
+              Guru Pengampu
+            </p>
+            <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+              {teacherName}
             </p>
           </div>
           <div>
