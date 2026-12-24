@@ -212,21 +212,23 @@ export function HistoryClient({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {j.schedule_id && (
-                    <Link
-                      href={`/jurnal/isi?scheduleId=${j.schedule_id}&date=${j.date}`}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
-                    >
-                      <FileEdit className="h-3.5 w-3.5" />
-                      <span>
-                        {j.is_locked
-                          ? "Lihat"
-                          : j.status === "draft"
-                            ? "Lanjutkan Draft"
-                            : "Edit"}
-                      </span>
-                    </Link>
-                  )}
+                  <Link
+                    href={
+                      j.schedule_id
+                        ? `/jurnal/isi?scheduleId=${j.schedule_id}&date=${j.date}`
+                        : `/jurnal/isi?date=${j.date}&classId=${j.class_id}&subjectId=${j.subject_id}`
+                    }
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                  >
+                    <FileEdit className="h-3.5 w-3.5" />
+                    <span>
+                      {j.is_locked
+                        ? "Lihat"
+                        : j.status === "draft"
+                          ? "Lanjutkan Draft"
+                          : "Edit"}
+                    </span>
+                  </Link>
                   {j.status !== "draft" && schedules.length > 0 && (
                     <Button
                       type="button"

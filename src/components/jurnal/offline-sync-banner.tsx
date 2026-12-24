@@ -116,13 +116,24 @@ async function pushDraftToSupabase(
   supabase: ReturnType<typeof createClient>,
   draft: OfflineJournalDraft
 ): Promise<boolean> {
-  const { data: existing } = await supabase
+  const existingQuery = supabase
     .from("journals")
     .select("id")
     .eq("date", draft.date)
-    .eq("teacher_id", draft.teacher_id)
-    .eq("schedule_id", draft.schedule_id ?? "")
-    .maybeSingle();
+    .eq("teacher_id", draft.teacher_id);
+
+  if (draft.schedule_id) {
+    existingQuery.eq("schedule_id", draft.schedule_id);
+  } else {
+    existingQuery
+      .is("schedule_id", null)
+      .eq("class_id", draft.class_id)
+      .eq("subject_id", draft.subject_id);
+  }
+
+  const { data: existing, error: lookupError } =
+    await existingQuery.maybeSingle();
+  if (lookupError) return false;
 
   const payload = {
     schedule_id: draft.schedule_id,
@@ -165,16 +176,24 @@ async function pushDraftToSupabase(
   }
 
   // Sparse attendance sync
-  await supabase.from("journal_attendance").delete().eq("journal_id", journalId);
+  const { error: deleteErr } = await supabase
+    .from("journal_attendance")
+    .delete()
+    .eq("journal_id", journalId);
+  if (deleteErr) return false;
+
   if (draft.attendance.length > 0) {
-    await supabase.from("journal_attendance").insert(
-      draft.attendance.map((a) => ({
-        journal_id: journalId,
-        student_id: a.student_id,
-        status: a.status,
-        note: a.note,
-      }))
-    );
+    const { error: insertErr } = await supabase
+      .from("journal_attendance")
+      .insert(
+        draft.attendance.map((a) => ({
+          journal_id: journalId,
+          student_id: a.student_id,
+          status: a.status,
+          note: a.note,
+        }))
+      );
+    if (insertErr) return false;
   }
   return true;
 }

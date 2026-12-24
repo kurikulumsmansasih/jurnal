@@ -58,30 +58,48 @@ export const ATTENDANCE_STATUS_OPTIONS: {
   label: string;
   shortLabel: string;
   badgeClass: string;
+  activeClass: string;
+  placeholder: string;
 }[] = [
   {
-    value: "sakit",
-    label: "Sakit",
-    shortLabel: "S",
-    badgeClass: "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+    value: "alpa",
+    label: "Alpa",
+    shortLabel: "A",
+    badgeClass:
+      "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
+    activeClass:
+      "border-rose-600 bg-rose-600 text-white shadow-xs dark:border-rose-500 dark:bg-rose-600",
+    placeholder: "Mis. tanpa keterangan / tidak ada kabar",
   },
   {
     value: "izin",
     label: "Izin",
     shortLabel: "I",
-    badgeClass: "bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800",
+    badgeClass:
+      "bg-sky-100 text-sky-800 border-sky-300 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800",
+    activeClass:
+      "border-sky-600 bg-sky-600 text-white shadow-xs dark:border-sky-500 dark:bg-sky-600",
+    placeholder: "Mis. surat izin acara keluarga",
   },
   {
-    value: "alpa",
-    label: "Alpa",
-    shortLabel: "A",
-    badgeClass: "bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800",
+    value: "sakit",
+    label: "Sakit",
+    shortLabel: "S",
+    badgeClass:
+      "bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800",
+    activeClass:
+      "border-amber-500 bg-amber-500 text-white shadow-xs dark:border-amber-500 dark:bg-amber-600",
+    placeholder: "Mis. demam / surat keterangan dokter",
   },
   {
     value: "dispensasi",
     label: "Dispensasi",
     shortLabel: "D",
-    badgeClass: "bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800",
+    badgeClass:
+      "bg-indigo-100 text-indigo-800 border-indigo-300 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800",
+    activeClass:
+      "border-indigo-600 bg-indigo-600 text-white shadow-xs dark:border-indigo-500 dark:bg-indigo-600",
+    placeholder: "Mis. lomba / kegiatan OSIS",
   },
 ];
 

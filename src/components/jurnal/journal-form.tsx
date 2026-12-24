@@ -147,7 +147,7 @@ export function JournalForm({
     return initial;
   });
 
-  const [activeStudentId, setActiveStudentId] = useState<string | null>(null);
+  const [attendanceFilter, setAttendanceFilter] = useState<"all" | "absent">("all");
   const [studentSearch, setStudentSearch] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -253,25 +253,46 @@ export function JournalForm({
 
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter(
-      (s) =>
+    return students.filter((s) => {
+      if (attendanceFilter === "absent" && !attendanceMap[s.id]) return false;
+      if (!q) return true;
+      return (
         s.full_name.toLowerCase().includes(q) ||
         (s.nis ?? "").toLowerCase().includes(q)
-    );
-  }, [students, studentSearch]);
+      );
+    });
+  }, [students, studentSearch, attendanceFilter, attendanceMap]);
 
-  const absentCount = Object.keys(attendanceMap).length;
-  const presentCount = Math.max(0, students.length - absentCount);
+  const attendanceCounts = useMemo(() => {
+    const counts = {
+      alpa: 0,
+      izin: 0,
+      sakit: 0,
+      dispensasi: 0,
+    };
+    for (const val of Object.values(attendanceMap)) {
+      counts[val.status] += 1;
+    }
+    const absent =
+      counts.alpa + counts.izin + counts.sakit + counts.dispensasi;
+    const present = Math.max(0, students.length - absent);
+    return { ...counts, absent, present };
+  }, [attendanceMap, students.length]);
 
-  const setStudentAbsent = (studentId: string, status: AttendanceStatus | "hadir") => {
+  const absentCount = attendanceCounts.absent;
+  const presentCount = attendanceCounts.present;
+
+  const setStudentAbsent = (
+    studentId: string,
+    status: AttendanceStatus | "hadir"
+  ) => {
     if (status === "hadir") {
       setAttendanceMap((prev) => {
+        if (!prev[studentId]) return prev;
         const next = { ...prev };
         delete next[studentId];
         return next;
       });
-      setActiveStudentId(null);
       return;
     }
     setAttendanceMap((prev) => ({
@@ -281,6 +302,11 @@ export function JournalForm({
         note: prev[studentId]?.note ?? "",
       },
     }));
+  };
+
+  const resetAllPresent = () => {
+    setAttendanceMap({});
+    setAttendanceFilter("all");
   };
 
   const setStudentNote = (studentId: string, note: string) => {
@@ -464,10 +490,11 @@ export function JournalForm({
       }
 
       // Simpan sparse attendance: hapus lama, insert hanya yang tidak hadir
-      await supabase
+      const { error: delAttError } = await supabase
         .from("journal_attendance")
         .delete()
         .eq("journal_id", journalId);
+      if (delAttError) throw delAttError;
 
       if (attendanceEntries.length > 0) {
         const { error: attError } = await supabase
@@ -752,129 +779,220 @@ export function JournalForm({
 
       {/* 3. Absensi Default Hadir */}
       <Card>
-        <CardHeader>
+        <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-emerald-600" />
-              <CardTitle>3. Absensi Siswa (Default Hadir)</CardTitle>
+              <Users className="h-4 w-4 text-[#297bbf]" />
+              <CardTitle>3. Absensi Siswa (Default Hadir Semua)</CardTitle>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <Badge variant="default">Hadir: {presentCount}</Badge>
-              {absentCount > 0 && (
-                <Badge variant="warning">Tidak Hadir: {absentCount}</Badge>
-              )}
-            </div>
+            {!isLocked && absentCount > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={resetAllPresent}
+                className="h-8 min-h-[32px] text-xs"
+              >
+                Set Semua Hadir
+              </Button>
+            )}
+          </div>
+
+          {/* Ringkasan Kehadiran Langsung */}
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <Badge variant="secondary">Total: {students.length}</Badge>
+            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              Hadir: {presentCount}
+            </span>
+            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+              A (Alpa): {attendanceCounts.alpa}
+            </span>
+            <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-medium text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+              I (Izin): {attendanceCounts.izin}
+            </span>
+            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              S (Sakit): {attendanceCounts.sakit}
+            </span>
+            {attendanceCounts.dispensasi > 0 && (
+              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                D (Dispensasi): {attendanceCounts.dispensasi}
+              </span>
+            )}
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-xs text-slate-500 dark:text-zinc-400">
-            Semua siswa otomatis berstatus <strong>Hadir</strong>. Ketuk nama siswa yang{" "}
-            <strong>tidak hadir</strong> untuk mencatat Sakit, Izin, Alpa, atau Dispensasi.
+            Seluruh siswa otomatis berstatus <strong>H (Hadir)</strong>. Ubah ke{" "}
+            <strong>A</strong> (Alpa), <strong>I</strong> (Izin),{" "}
+            <strong>S</strong> (Sakit), atau <strong>D</strong> (Dispensasi)
+            lalu isi kolom <strong>Keterangan</strong> jika diperlukan.
           </p>
 
           {students.length > 0 && (
-            <Input
-              placeholder="Cari nama atau NIS siswa..."
-              value={studentSearch}
-              onChange={(e) => setStudentSearch(e.target.value)}
-            />
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <Input
+                placeholder="Cari nama atau NIS siswa..."
+                value={studentSearch}
+                onChange={(e) => setStudentSearch(e.target.value)}
+                className="sm:max-w-xs"
+              />
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setAttendanceFilter("all")}
+                  className={`min-h-[36px] rounded-lg border px-3 text-xs font-medium transition-colors ${
+                    attendanceFilter === "all"
+                      ? "border-[#297bbf] bg-[#eff6fc] text-[#1a4f7d] dark:border-[#3b93db] dark:bg-[#297bbf]/20 dark:text-[#93c5fd]"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                  }`}
+                >
+                  Semua ({students.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAttendanceFilter("absent")}
+                  className={`min-h-[36px] rounded-lg border px-3 text-xs font-medium transition-colors ${
+                    attendanceFilter === "absent"
+                      ? "border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-500 dark:bg-rose-950/50 dark:text-rose-300"
+                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                  }`}
+                >
+                  Tidak Hadir ({absentCount})
+                </button>
+              </div>
+            </div>
           )}
 
           {students.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500">
               Belum ada data siswa aktif di rombel ini.
             </p>
+          ) : filteredStudents.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-xs text-slate-500">
+              {attendanceFilter === "absent" && absentCount === 0
+                ? "Semua siswa hadir."
+                : "Tidak ada siswa yang sesuai dengan pencarian."}
+            </p>
           ) : (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {filteredStudents.map((st) => {
-                const entry = attendanceMap[st.id];
-                const isExpanded = activeStudentId === st.id;
-                const statusMeta = entry
-                  ? ATTENDANCE_STATUS_OPTIONS.find((o) => o.value === entry.status)
-                  : null;
+            <div className="overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-400">
+                      <th className="w-10 px-3 py-2.5 text-center">No</th>
+                      <th className="px-3 py-2.5">Nama Siswa</th>
+                      <th className="w-[235px] px-3 py-2.5">
+                        Status (H / A / I / S / D)
+                      </th>
+                      <th className="min-w-[200px] px-3 py-2.5">
+                        Keterangan Ketidakhadiran
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-zinc-800">
+                    {filteredStudents.map((st, idx) => {
+                      const entry = attendanceMap[st.id];
+                      const statusMeta = entry
+                        ? ATTENDANCE_STATUS_OPTIONS.find(
+                            (o) => o.value === entry.status
+                          )
+                        : null;
 
-                return (
-                  <div
-                    key={st.id}
-                    className={`rounded-xl border p-2.5 transition-colors ${
-                      entry
-                        ? "border-amber-300 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/30"
-                        : "border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      disabled={isLocked}
-                      onClick={() =>
-                        setActiveStudentId(isExpanded ? null : st.id)
-                      }
-                      className="flex min-h-[40px] w-full items-center justify-between gap-2 text-left"
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-slate-900 dark:text-zinc-100">
-                          {st.full_name}
-                        </p>
-                        {st.nis && (
-                          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                            NIS: {st.nis}
-                          </p>
-                        )}
-                      </div>
-                      {statusMeta ? (
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
+                      return (
+                        <tr
+                          key={st.id}
+                          className={
+                            entry
+                              ? "bg-amber-50/40 dark:bg-amber-950/15"
+                              : "bg-white hover:bg-slate-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800/40"
+                          }
                         >
-                          {statusMeta.label}
-                        </span>
-                      ) : (
-                        <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
-                          Hadir
-                        </span>
-                      )}
-                    </button>
-
-                    {(isExpanded || entry) && !isLocked && (
-                      <div className="mt-2 space-y-2 border-t border-slate-200/70 pt-2 dark:border-zinc-800">
-                        <div className="flex flex-wrap gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setStudentAbsent(st.id, "hadir")}
-                            className={`min-h-[36px] rounded-lg border px-2.5 text-xs font-medium ${
-                              !entry
-                                ? "border-emerald-600 bg-emerald-600 text-white"
-                                : "border-slate-300 bg-white text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                            }`}
-                          >
-                            Hadir
-                          </button>
-                          {ATTENDANCE_STATUS_OPTIONS.map((opt) => (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              onClick={() => setStudentAbsent(st.id, opt.value)}
-                              className={`min-h-[36px] rounded-lg border px-2.5 text-xs font-medium ${
-                                entry?.status === opt.value
-                                  ? "border-slate-900 bg-slate-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                                  : "border-slate-300 bg-white text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                              }`}
+                          <td className="px-3 py-2.5 text-center font-medium text-slate-500 dark:text-zinc-400">
+                            {idx + 1}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+                              {st.full_name}
+                            </p>
+                            {st.nis && (
+                              <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                                NIS: {st.nis}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-3 py-2.5">
+                            <div
+                              className="inline-flex items-center gap-1"
+                              role="group"
+                              aria-label={`Status kehadiran ${st.full_name}`}
                             >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                        {entry && (
-                          <Input
-                            placeholder="Catatan singkat (opsional)"
-                            value={entry.note}
-                            onChange={(e) => setStudentNote(st.id, e.target.value)}
-                            className="h-9 min-h-[36px] text-xs"
-                          />
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                              <button
+                                type="button"
+                                disabled={isLocked}
+                                title="Hadir"
+                                aria-label="Hadir"
+                                aria-pressed={!entry}
+                                onClick={() => setStudentAbsent(st.id, "hadir")}
+                                className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
+                                  !entry
+                                    ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                                    : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                                }`}
+                              >
+                                H
+                              </button>
+                              {ATTENDANCE_STATUS_OPTIONS.map((opt) => {
+                                const isSelected = entry?.status === opt.value;
+                                return (
+                                  <button
+                                    key={opt.value}
+                                    type="button"
+                                    disabled={isLocked}
+                                    title={opt.label}
+                                    aria-label={opt.label}
+                                    aria-pressed={isSelected}
+                                    onClick={() =>
+                                      setStudentAbsent(st.id, opt.value)
+                                    }
+                                    className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
+                                      isSelected
+                                        ? opt.activeClass
+                                        : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                                    }`}
+                                  >
+                                    {opt.shortLabel}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5">
+                            {entry ? (
+                              <Input
+                                disabled={isLocked}
+                                placeholder={
+                                  statusMeta?.placeholder ??
+                                  "Alasan / keterangan ketidakhadiran..."
+                                }
+                                value={entry.note}
+                                onChange={(e) =>
+                                  setStudentNote(st.id, e.target.value)
+                                }
+                                aria-label={`Keterangan ketidakhadiran ${st.full_name}`}
+                                className="h-9 min-h-[36px] text-xs"
+                              />
+                            ) : (
+                              <span className="text-xs text-slate-400 dark:text-zinc-500">
+                                —
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </CardContent>
@@ -1031,24 +1149,54 @@ export function JournalForm({
 
       {/* Action Buttons */}
       {!isLocked && (
-        <div className="sticky bottom-16 z-10 flex flex-wrap items-center justify-end gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:bottom-4">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={saving || uploadingPhoto}
-            onClick={() => handleSubmit("draft")}
-          >
-            <Save className="h-4 w-4" />
-            <span>Simpan Draft</span>
-          </Button>
-          <Button
-            type="button"
-            disabled={saving || uploadingPhoto}
-            onClick={() => handleSubmit("submitted")}
-          >
-            <Send className="h-4 w-4" />
-            <span>{saving ? "Menyimpan..." : "Kirim Jurnal"}</span>
-          </Button>
+        <div className="sticky bottom-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:bottom-4">
+          <p className="text-xs text-slate-600 dark:text-zinc-400">
+            Absensi:{" "}
+            <strong className="text-emerald-700 dark:text-emerald-400">
+              {presentCount}/{students.length} Hadir
+            </strong>
+            {absentCount > 0 && (
+              <span className="ml-1.5 text-slate-500">
+                (
+                {[
+                  attendanceCounts.alpa > 0
+                    ? `${attendanceCounts.alpa} A`
+                    : null,
+                  attendanceCounts.izin > 0
+                    ? `${attendanceCounts.izin} I`
+                    : null,
+                  attendanceCounts.sakit > 0
+                    ? `${attendanceCounts.sakit} S`
+                    : null,
+                  attendanceCounts.dispensasi > 0
+                    ? `${attendanceCounts.dispensasi} D`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                )
+              </span>
+            )}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving || uploadingPhoto}
+              onClick={() => handleSubmit("draft")}
+            >
+              <Save className="h-4 w-4" />
+              <span>Simpan Draft</span>
+            </Button>
+            <Button
+              type="button"
+              disabled={saving || uploadingPhoto}
+              onClick={() => handleSubmit("submitted")}
+            >
+              <Send className="h-4 w-4" />
+              <span>{saving ? "Menyimpan..." : "Kirim Jurnal"}</span>
+            </Button>
+          </div>
         </div>
       )}
     </div>

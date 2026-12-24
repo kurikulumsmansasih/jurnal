@@ -118,10 +118,23 @@ export function LaporanClient({
     const XLSX = await import("xlsx");
     const journalSheetData = filtered.map((j, idx) => {
       const absentCount = j.attendances.length;
+      const presentCount = Math.max(0, j.student_total - absentCount);
+      const countBy = (s: string) =>
+        j.attendances.filter((a) => a.status === s).length;
       const presentPct =
         j.student_total > 0
-          ? (((j.student_total - absentCount) / j.student_total) * 100).toFixed(1)
+          ? ((presentCount / j.student_total) * 100).toFixed(1)
           : "100.0";
+      const absenceNotes = j.attendances
+        .map((a) => {
+          const code =
+            ATTENDANCE_STATUS_OPTIONS.find((o) => o.value === a.status)
+              ?.shortLabel ?? a.status.toUpperCase();
+          return a.note
+            ? `${a.student_name} (${code}: ${a.note})`
+            : `${a.student_name} (${code})`;
+        })
+        .join("; ");
       return {
         No: idx + 1,
         Tanggal: j.date,
@@ -133,7 +146,13 @@ export function LaporanClient({
         "Kegiatan Pembelajaran": j.activity_summary,
         Keterlaksanaan: j.outcome_status,
         Status: JOURNAL_STATUS_LABELS[j.status],
+        Hadir: presentCount,
+        "Alpa (A)": countBy("alpa"),
+        "Izin (I)": countBy("izin"),
+        "Sakit (S)": countBy("sakit"),
+        "Dispensasi (D)": countBy("dispensasi"),
         "Kehadiran (%)": `${presentPct}%`,
+        "Keterangan Ketidakhadiran": absenceNotes || "-",
       };
     });
 
@@ -345,11 +364,26 @@ export function LaporanClient({
                       </td>
                       <td className="border border-slate-300 px-2 py-1.5">
                         <p className="font-semibold">{pct}% Hadir</p>
-                        {absent > 0 && (
-                          <p className="text-[10px] text-slate-600">
-                            {j.attendances
-                              .map((a) => `${a.student_name} (${a.status})`)
-                              .join(", ")}
+                        {absent > 0 ? (
+                          <ul className="mt-0.5 space-y-0.5 text-[10px] text-slate-700">
+                            {j.attendances.map((a, aIdx) => {
+                              const opt = ATTENDANCE_STATUS_OPTIONS.find(
+                                (o) => o.value === a.status
+                              );
+                              return (
+                                <li key={`${j.id}-${aIdx}`}>
+                                  <span className="font-semibold">
+                                    [{opt?.shortLabel ?? a.status.toUpperCase()}]
+                                  </span>{" "}
+                                  {a.student_name}
+                                  {a.note ? ` — ${a.note}` : ""}
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        ) : (
+                          <p className="text-[10px] text-emerald-700">
+                            Hadir semua
                           </p>
                         )}
                       </td>
