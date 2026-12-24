@@ -89,7 +89,27 @@ export function AdminPanel({
   schedulesCount: number;
   students: AdminStudentItem[];
 }) {
-  const studentsCount = students.length;
+  const [removedUserIds, setRemovedUserIds] = useState<string[]>([]);
+  const [removedStudentIds, setRemovedStudentIds] = useState<string[]>([]);
+
+  const getClassRank = (name: string): number => {
+    const upper = name.trim().toUpperCase();
+    if (upper.startsWith("XII")) return 3;
+    if (upper.startsWith("XI")) return 2;
+    if (upper.startsWith("X")) return 1;
+    return 99;
+  };
+
+  const sortedClasses = [...classes].sort((a, b) => {
+    const rankDiff = getClassRank(a.name) - getClassRank(b.name);
+    if (rankDiff !== 0) return rankDiff;
+    return a.name.localeCompare(b.name, "id");
+  });
+
+  const activeStudents = students.filter(
+    (s) => !removedStudentIds.includes(s.id)
+  );
+  const studentsCount = activeStudents.length;
   const router = useRouter();
   const { toast } = useToast();
   const [tab, setTab] = useState<AdminTab>("sekolah");
@@ -164,8 +184,6 @@ export function AdminPanel({
   const [savingUserEdit, setSavingUserEdit] = useState(false);
   const [deleteUserTarget, setDeleteUserTarget] = useState<Profile | null>(null);
   const [deletingUser, setDeletingUser] = useState(false);
-  const [removedUserIds, setRemovedUserIds] = useState<string[]>([]);
-  const [removedStudentIds, setRemovedStudentIds] = useState<string[]>([]);
 
   // Tambah Jadwal cepat & daftar jadwal default semester
   const [schTeacherId, setSchTeacherId] = useState(profiles[0]?.id ?? "");
@@ -1261,8 +1279,39 @@ export function AdminPanel({
                   className="h-9 min-h-[36px] text-xs"
                 >
                   <option value="all">Semua Kelas ({studentsCount})</option>
-                  {classes.map((c) => {
-                    const count = students.filter((s) => s.class_id === c.id).length;
+                  <option value="grade:X">
+                    Semua Kelas X (
+                    {
+                      activeStudents.filter((s) =>
+                        (s.classes?.name ?? "").toUpperCase().startsWith("X") &&
+                        !(s.classes?.name ?? "").toUpperCase().startsWith("XI")
+                      ).length
+                    }{" "}
+                    siswa)
+                  </option>
+                  <option value="grade:XI">
+                    Semua Kelas XI (
+                    {
+                      activeStudents.filter((s) =>
+                        (s.classes?.name ?? "").toUpperCase().startsWith("XI") &&
+                        !(s.classes?.name ?? "").toUpperCase().startsWith("XII")
+                      ).length
+                    }{" "}
+                    siswa)
+                  </option>
+                  <option value="grade:XII">
+                    Semua Kelas XII (
+                    {
+                      activeStudents.filter((s) =>
+                        (s.classes?.name ?? "").toUpperCase().startsWith("XII")
+                      ).length
+                    }{" "}
+                    siswa)
+                  </option>
+                  {sortedClasses.map((c) => {
+                    const count = activeStudents.filter(
+                      (s) => s.class_id === c.id
+                    ).length;
                     return (
                       <option key={c.id} value={c.id}>
                         {c.name} ({count} siswa)
@@ -1279,22 +1328,45 @@ export function AdminPanel({
               </div>
 
               {(() => {
-                const filteredStudents = students.filter((s) => {
-                  if (removedStudentIds.includes(s.id)) return false;
-                  if (
-                    studentClassFilter !== "all" &&
-                    s.class_id !== studentClassFilter
-                  ) {
-                    return false;
-                  }
-                  const q = studentSearch.trim().toLowerCase();
-                  if (!q) return true;
-                  return (
-                    s.full_name.toLowerCase().includes(q) ||
-                    (s.nis ?? "").toLowerCase().includes(q) ||
-                    (s.nisn ?? "").toLowerCase().includes(q)
-                  );
-                });
+                const filteredStudents = activeStudents
+                  .filter((s) => {
+                    const clsName = (s.classes?.name ?? "").toUpperCase();
+                    if (studentClassFilter === "grade:X") {
+                      if (!clsName.startsWith("X") || clsName.startsWith("XI")) {
+                        return false;
+                      }
+                    } else if (studentClassFilter === "grade:XI") {
+                      if (
+                        !clsName.startsWith("XI") ||
+                        clsName.startsWith("XII")
+                      ) {
+                        return false;
+                      }
+                    } else if (studentClassFilter === "grade:XII") {
+                      if (!clsName.startsWith("XII")) return false;
+                    } else if (
+                      studentClassFilter !== "all" &&
+                      s.class_id !== studentClassFilter
+                    ) {
+                      return false;
+                    }
+                    const q = studentSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      s.full_name.toLowerCase().includes(q) ||
+                      (s.nis ?? "").toLowerCase().includes(q) ||
+                      (s.nisn ?? "").toLowerCase().includes(q)
+                    );
+                  })
+                  .sort((a, b) => {
+                    const classA = a.classes?.name ?? "";
+                    const classB = b.classes?.name ?? "";
+                    const rankDiff = getClassRank(classA) - getClassRank(classB);
+                    if (rankDiff !== 0) return rankDiff;
+                    const clsNameDiff = classA.localeCompare(classB, "id");
+                    if (clsNameDiff !== 0) return clsNameDiff;
+                    return a.full_name.localeCompare(b.full_name, "id");
+                  });
 
                 return filteredStudents.length === 0 ? (
                   <p className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-xs text-slate-500">
