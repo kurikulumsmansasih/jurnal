@@ -107,11 +107,11 @@ export function JournalForm({
   );
   const [principles, setPrinciples] = useState<string[]>(
     existingJournal?.learning_principles ??
-      prefillFromCopy?.learning_principles ?? ["berkesadaran", "bermakna"]
+      prefillFromCopy?.learning_principles ??
+      []
   );
   const [phases, setPhases] = useState<string[]>(
-    existingJournal?.learning_phases ??
-      prefillFromCopy?.learning_phases ?? ["memahami", "mengaplikasi"]
+    existingJournal?.learning_phases ?? prefillFromCopy?.learning_phases ?? []
   );
   const [materialSummary, setMaterialSummary] = useState<string>(
     existingJournal?.material_summary ?? prefillFromCopy?.material_summary ?? ""
@@ -119,14 +119,14 @@ export function JournalForm({
   const [activitySummary, setActivitySummary] = useState<string>(
     existingJournal?.activity_summary ?? prefillFromCopy?.activity_summary ?? ""
   );
-  const [outcomeStatus, setOutcomeStatus] = useState<OutcomeStatus>(
-    existingJournal?.outcome_status ?? "tercapai"
+  const [outcomeStatus, setOutcomeStatus] = useState<OutcomeStatus | "">(
+    existingJournal?.outcome_status ?? ""
   );
   const [nextMeetingNote, setNextMeetingNote] = useState<string>(
     existingJournal?.next_meeting_note ?? ""
   );
   const [obstacleTags, setObstacleTags] = useState<string[]>(
-    existingJournal?.obstacle_tags ?? ["Kondusif"]
+    existingJournal?.obstacle_tags ?? []
   );
   const [reflectionNote, setReflectionNote] = useState<string>(
     existingJournal?.reflection_note ?? ""
@@ -208,7 +208,7 @@ export function JournalForm({
         learning_phases: phases,
         material_summary: materialSummary,
         activity_summary: activitySummary,
-        outcome_status: outcomeStatus,
+        outcome_status: (outcomeStatus || "tercapai") as OutcomeStatus,
         next_meeting_note: nextMeetingNote,
         obstacle_tags: obstacleTags,
         reflection_note: reflectionNote,
@@ -300,13 +300,13 @@ export function JournalForm({
   const resetFormState = () => {
     setMeetingNumber(defaultMeetingNumber);
     setTpIds([]);
-    setPrinciples(["berkesadaran", "bermakna"]);
-    setPhases(["memahami", "mengaplikasi"]);
+    setPrinciples([]);
+    setPhases([]);
     setMaterialSummary("");
     setActivitySummary("");
-    setOutcomeStatus("tercapai");
+    setOutcomeStatus("");
     setNextMeetingNote("");
-    setObstacleTags(["Kondusif"]);
+    setObstacleTags([]);
     setReflectionNote("");
     setPhotos([]);
     setAttendanceMap({});
@@ -414,6 +414,15 @@ export function JournalForm({
         });
         return;
       }
+      if (!outcomeStatus) {
+        toast({
+          type: "error",
+          title: "Pilih status keterlaksanaan",
+          description:
+            "Silakan pilih status keterlaksanaan pembelajaran terlebih dahulu.",
+        });
+        return;
+      }
     }
 
     setSaving(true);
@@ -442,7 +451,7 @@ export function JournalForm({
         learning_phases: phases,
         material_summary: materialSummary.trim(),
         activity_summary: activitySummary.trim(),
-        outcome_status: outcomeStatus,
+        outcome_status: (outcomeStatus || "tercapai") as OutcomeStatus,
         next_meeting_note: nextMeetingNote.trim(),
         obstacle_tags: obstacleTags,
         reflection_note: reflectionNote.trim(),
@@ -479,7 +488,7 @@ export function JournalForm({
         learning_phases: phases,
         material_summary: materialSummary.trim(),
         activity_summary: activitySummary.trim(),
-        outcome_status: outcomeStatus,
+        outcome_status: (outcomeStatus || "tercapai") as OutcomeStatus,
         next_meeting_note:
           outcomeStatus === "tercapai" ? "" : nextMeetingNote.trim(),
         obstacle_tags: obstacleTags,
@@ -1130,7 +1139,7 @@ export function JournalForm({
             </div>
           </div>
 
-          {outcomeStatus !== "tercapai" && (
+          {outcomeStatus !== "" && outcomeStatus !== "tercapai" && (
             <div className="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/50 p-3 dark:border-amber-800 dark:bg-amber-950/30">
               <label className="flex items-center gap-1.5 text-xs font-medium text-amber-900 dark:text-amber-200">
                 <AlertTriangle className="h-3.5 w-3.5" />

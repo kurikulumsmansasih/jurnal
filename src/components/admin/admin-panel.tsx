@@ -156,6 +156,7 @@ export function AdminPanel({
   const [tpSubjectTarget, setTpSubjectTarget] = useState("all");
   const [tpGradeTarget, setTpGradeTarget] = useState("all");
   const [loadingAdminTp, setLoadingAdminTp] = useState(false);
+  const [switchingSemester, setSwitchingSemester] = useState(false);
 
   // Edit & Hapus Siswa
   const [editStudentTarget, setEditStudentTarget] =
@@ -258,6 +259,128 @@ export function AdminPanel({
       toast({ type: "success", title: "Logo sekolah dikompresi (WebP) & diunggah" });
     } catch {
       toast({ type: "error", title: "Gagal mengunggah logo" });
+    }
+  };
+
+  const handleActivateAcademicYear = async (targetId: string) => {
+    setSwitchingSemester(true);
+    try {
+      const supabase = createClient();
+      await supabase
+        .from("academic_years")
+        .update({ is_active: false })
+        .neq("id", targetId);
+      const { error } = await supabase
+        .from("academic_years")
+        .update({ is_active: true })
+        .eq("id", targetId);
+      if (error) throw error;
+      toast({
+        type: "success",
+        title: "Semester aktif berhasil diubah",
+        description: "Seluruh jadwal, jurnal, dan TP mengikuti semester aktif.",
+      });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal mengaktifkan semester" });
+    } finally {
+      setSwitchingSemester(false);
+    }
+  };
+
+  const handleAdvanceToGenap = async () => {
+    if (!activeAy) return;
+    setSwitchingSemester(true);
+    try {
+      const supabase = createClient();
+      const existingGenap = academicYears.find(
+        (a) => a.name === activeAy.name && a.semester === "genap"
+      );
+
+      let targetAyId = existingGenap?.id;
+
+      if (!targetAyId) {
+        const endYearMatch = activeAy.name.match(/(\d{4})\s*\/\s*(\d{4})/);
+        const genapYear = endYearMatch
+          ? Number(endYearMatch[2])
+          : new Date().getFullYear() + 1;
+
+        await supabase
+          .from("academic_years")
+          .update({ is_active: false })
+          .eq("is_active", true);
+
+        const { data: insertedAy, error: insertErr } = await supabase
+          .from("academic_years")
+          .insert({
+            name: activeAy.name,
+            semester: "genap",
+            start_date: `${genapYear}-01-04`,
+            end_date: `${genapYear}-06-26`,
+            lock_day_of_month: activeAy.lock_day_of_month ?? 3,
+            is_active: true,
+          })
+          .select("id")
+          .single();
+
+        if (insertErr || !insertedAy) throw insertErr;
+        targetAyId = insertedAy.id;
+
+        // Salin kelas & jam pelajaran dari semester sebelumnya
+        const [{ data: prevClasses }, { data: prevHours }] = await Promise.all([
+          supabase
+            .from("classes")
+            .select("name, grade_level, homeroom_teacher_id")
+            .eq("academic_year_id", activeAy.id),
+          supabase
+            .from("lesson_hours")
+            .select("slot_number, label, start_time, end_time, is_break")
+            .eq("academic_year_id", activeAy.id),
+        ]);
+
+        if (prevClasses && prevClasses.length > 0) {
+          await supabase.from("classes").insert(
+            prevClasses.map((c) => ({
+              academic_year_id: targetAyId,
+              name: c.name,
+              grade_level: c.grade_level,
+              homeroom_teacher_id: c.homeroom_teacher_id,
+            }))
+          );
+        }
+
+        if (prevHours && prevHours.length > 0) {
+          await supabase.from("lesson_hours").insert(
+            prevHours.map((h) => ({
+              academic_year_id: targetAyId,
+              slot_number: h.slot_number,
+              label: h.label,
+              start_time: h.start_time,
+              end_time: h.end_time,
+              is_break: h.is_break,
+            }))
+          );
+        }
+      } else {
+        await handleActivateAcademicYear(targetAyId);
+        return;
+      }
+
+      toast({
+        type: "success",
+        title: `Berhasil beralih ke TA ${activeAy.name} Semester Genap`,
+        description:
+          "Kelas dan jam pelajaran otomatis disalin. Data Semester Ganjil tetap tersimpan aman.",
+      });
+      router.refresh();
+    } catch {
+      toast({
+        type: "error",
+        title: "Gagal membuat Semester Genap",
+        description: "Periksa koneksi dan coba kembali.",
+      });
+    } finally {
+      setSwitchingSemester(false);
     }
   };
 
@@ -1069,6 +1192,63 @@ export function AdminPanel({
       {/* TAB 2: KELAS, MAPEL & SISWA */}
       {tab === "akademik" && (
         <div className="space-y-4">
+          <Card className="border-[#b9d9f3] bg-[#eff6fc]/40 dark:border-[#297bbf]/40 dark:bg-[#297bbf]/10">
+            <CardHeader className="pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>Tahun Ajaran &amp; Semester Aktif</CardTitle>
+                  <CardDescription>
+                    Beralih ke Semester Genap tanpa menghapus arsip Semester Ganjil.
+                  </CardDescription>
+                </div>
+                {activeAy?.semester === "ganjil" && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={switchingSemester}
+                    onClick={handleAdvanceToGenap}
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    <span>
+                      {switchingSemester
+                        ? "Memproses..."
+                        : "Lanjutkan ke Semester Genap"}
+                    </span>
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-wrap gap-2">
+              {academicYears.map((ay) => (
+                <div
+                  key={ay.id}
+                  className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
+                    ay.is_active
+                      ? "border-[#297bbf] bg-white font-semibold text-[#1a4f7d] dark:bg-zinc-900 dark:text-[#93c5fd]"
+                      : "border-slate-200 bg-white text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                  }`}
+                >
+                  <span>
+                    TA {ay.name} •{" "}
+                    {ay.semester === "ganjil" ? "Ganjil" : "Genap"}
+                  </span>
+                  {ay.is_active ? (
+                    <Badge variant="default">Aktif</Badge>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={switchingSemester}
+                      onClick={() => handleActivateAcademicYear(ay.id)}
+                      className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-200"
+                    >
+                      Aktifkan
+                    </button>
+                  )}
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+
           <Card>
             <CardHeader className="pb-2">
               <CardTitle>Kelas / Rombel ({classes.length})</CardTitle>

@@ -480,6 +480,148 @@ const TP_TEMPLATES_BY_CODE: Record<string, Record<string, SemesterTemplates>> = 
       ],
     },
   },
+  KKA: {
+    X: {
+      ganjil: [
+        { code: "KKA-X.1", description: "Memahami konsep berpikir komputasional, algoritma dasar, dan dekomposisi masalah melalui studi kasus kontekstual." },
+        { code: "KKA-X.2", description: "Mengaplikasikan pemrograman dasar (variabel, percabangan, perulangan) untuk membangun solusi sederhana." },
+      ],
+      genap: [
+        { code: "KKA-X.3", description: "Memahami prinsip dasar kecerdasan artifisial (AI) dan pemanfaatannya secara etis dalam kehidupan sehari-hari." },
+        { code: "KKA-X.4", description: "Merancang dan merefleksikan mini-proyek pemecahan masalah berbasis koding dan literasi data." },
+      ],
+    },
+    XI: {
+      ganjil: [
+        { code: "KKA-XI.1", description: "Menerapkan struktur data dan algoritma pencarian/pengurutan dalam pemrograman modular." },
+        { code: "KKA-XI.2", description: "Menganalisis kualitas dan bias data sebagai dasar pemodelan kecerdasan artifisial." },
+      ],
+      genap: [
+        { code: "KKA-XI.3", description: "Mengaplikasikan konsep machine learning sederhana untuk klasifikasi/prediksi dari data nyata." },
+        { code: "KKA-XI.4", description: "Merefleksikan etika, privasi, dan dampak sosial penerapan kecerdasan artifisial." },
+      ],
+    },
+    XII: {
+      ganjil: [
+        { code: "KKA-XII.1", description: "Mengintegrasikan koding dan model AI sederhana dalam aplikasi berbasis masalah lingkungan sekolah." },
+        { code: "KKA-XII.2", description: "Mengevaluasi performa solusi digital berdasarkan akurasi, efisiensi, dan keamanan data." },
+      ],
+      genap: [
+        { code: "KKA-XII.3", description: "Menyajikan karya inovasi koding/AI dan merefleksikan kesiapan karier di era transformasi digital." },
+      ],
+    },
+  },
+  BJW: {
+    X: {
+      ganjil: [
+        { code: "BJW-X.1", description: "Memahami dan menganalisis teks artikel berbahasa Jawa serta merefleksikan nilai unggah-ungguh basa." },
+        { code: "BJW-X.2", description: "Menganalisis struktur dan pesan moral tembang Macapat serta mempraktikkan pembacaannya." },
+      ],
+      genap: [
+        { code: "BJW-X.3", description: "Memahami dan mengaplikasikan unggah-ungguh basa (ngoko dan krama) dalam dialog kontekstual." },
+        { code: "BJW-X.4", description: "Membaca dan menulis kalimat sederhana beraksara Jawa dengan teliti." },
+      ],
+    },
+    XI: {
+      ganjil: [
+        { code: "BJW-XI.1", description: "Menganalisis teks sesorah/pidato berbahasa Jawa dan mempraktikkan penyampaiannya secara santun." },
+        { code: "BJW-XI.2", description: "Menganalisis nilai kearifan lokal dalam cerita rakyat atau geguritan Jawa." },
+      ],
+      genap: [
+        { code: "BJW-XI.3", description: "Mengaplikasikan penulisan aksara Jawa dalam paragraf pendek dan karya tulis sederhana." },
+        { code: "BJW-XI.4", description: "Merefleksikan pelestarian bahasa dan tradisi Jawa di kalangan generasi muda." },
+      ],
+    },
+    XII: {
+      ganjil: [
+        { code: "BJW-XII.1", description: "Menganalisis teks drama tradisional Jawa dan merefleksikan nilai budaya yang terkandung di dalamnya." },
+        { code: "BJW-XII.2", description: "Menyusun teks pranatacara sederhana sesuai kaidah unggah-ungguh basa." },
+      ],
+      genap: [
+        { code: "BJW-XII.3", description: "Mempraktikkan peran pranatacara/pidato adat Jawa serta merefleksikan keterampilan komunikasi budaya." },
+      ],
+    },
+  },
+  BMD: {
+    X: {
+      ganjil: [
+        { code: "BMD-X.1", description: "Memahami kaidah ondhaggha bhasa Madura dan menerapkannya dalam percakapan sehari-hari." },
+        { code: "BMD-X.2", description: "Menganalisis nilai moral dan kearifan lokal dalam cerita rakyat Madura." },
+      ],
+      genap: [
+        { code: "BMD-X.3", description: "Memahami dan mengapresiasi karya sastra Madura (syair/papareghan) dalam konteks budaya lokal." },
+        { code: "BMD-X.4", description: "Menyusun teks narasi/deskripsi sederhana berbahasa Madura secara santun." },
+      ],
+    },
+    XI: {
+      ganjil: [
+        { code: "BMD-XI.1", description: "Menganalisis struktur dan isi teks pidato berbahasa Madura sesuai tingkat tutur." },
+      ],
+      genap: [
+        { code: "BMD-XI.2", description: "Mempraktikkan komunikasi lisan dan tulis berbahasa Madura serta merefleksikan pelestarian budaya daerah." },
+      ],
+    },
+    XII: {
+      ganjil: [
+        { code: "BMD-XII.1", description: "Mengevaluasi nilai-nilai luhur tradisi dan sastra Madura untuk kehidupan bermasyarakat modern." },
+      ],
+      genap: [
+        { code: "BMD-XII.2", description: "Menghasilkan karya kreatif berbahasa Madura sebagai bentuk apresiasi kearifan lokal." },
+      ],
+    },
+  },
+  ANT: {
+    X: {
+      ganjil: [
+        { code: "ANT-X.1", description: "Memahami konsep dasar antropologi, kebudayaan, dan metode pengamatan etnografi sederhana." },
+      ],
+      genap: [
+        { code: "ANT-X.2", description: "Menganalisis keberagaman budaya lokal dan merefleksikan sikap toleransi serta penghargaan identitas." },
+      ],
+    },
+    XI: {
+      ganjil: [
+        { code: "ANT-XI.1", description: "Menganalisis sistem kekerabatan, organisasi sosial, dan tradisi dalam masyarakat Indonesia." },
+      ],
+      genap: [
+        { code: "ANT-XI.2", description: "Mengaplikasikan teknik wawancara dan observasi etnografi pada fenomena budaya sekitar sekolah." },
+      ],
+    },
+    XII: {
+      ganjil: [
+        { code: "ANT-XII.1", description: "Mengevaluasi dinamika perubahan budaya di era globalisasi dan media digital." },
+      ],
+      genap: [
+        { code: "ANT-XII.2", description: "Merancang laporan kajian budaya sederhana serta merefleksikan peran pemuda dalam merawat keberagaman." },
+      ],
+    },
+  },
+  BK: {
+    X: {
+      ganjil: [
+        { code: "BK-X.1", description: "Memahami potensi diri, gaya belajar, dan adaptasi lingkungan sekolah menengah atas." },
+      ],
+      genap: [
+        { code: "BK-X.2", description: "Mengidentifikasi minat, bakat, dan rencana pemilihan mata pelajaran pilihan Fase F." },
+      ],
+    },
+    XI: {
+      ganjil: [
+        { code: "BK-XI.1", description: "Mengembangkan keterampilan regulasi emosi, manajemen waktu, dan relasi sosial sehat." },
+      ],
+      genap: [
+        { code: "BK-XI.2", description: "Mengeksplorasi pilihan studi lanjut, profesi, dan perencanaan karier jangka menengah." },
+      ],
+    },
+    XII: {
+      ganjil: [
+        { code: "BK-XII.1", description: "Mempersiapkan strategi pemilihan perguruan tinggi, jurusan, atau dunia kerja sesuai potensi diri." },
+      ],
+      genap: [
+        { code: "BK-XII.2", description: "Merefleksikan kesiapan mental, akademik, dan perencanaan masa depan pasca kelulusan SMA." },
+      ],
+    },
+  },
 };
 
 export function getTpTemplatesForSubject(
@@ -501,7 +643,7 @@ export function getTpTemplatesForSubject(
     if (code !== baseCode) {
       return templates.map((t, idx) => ({
         code: `${code}-${gradeLevel}.${semKey === "ganjil" ? idx + 1 : idx + 10}`,
-        description: `[Tingkat Lanjut • Smt ${semLabel}] ${t.description}`,
+        description: t.description,
         atp_order: t.atp_order ?? idx + 1,
         atp_title: t.atp_title || `Alur ${idx + 1} (${subjectName} Smt ${semLabel})`,
       }));
@@ -517,19 +659,19 @@ export function getTpTemplatesForSubject(
   return [
     {
       code: `${code}-${gradeLevel}.${offset}`,
-      description: `[Smt ${semLabel}] Memahami konsep esensial ${subjectName} kelas ${gradeLevel} melalui eksplorasi kontekstual.`,
+      description: `Memahami konsep esensial ${subjectName} kelas ${gradeLevel} melalui eksplorasi kontekstual.`,
       atp_order: 1,
       atp_title: `Alur 1: Pemahaman Konsep (Smt ${semLabel})`,
     },
     {
       code: `${code}-${gradeLevel}.${offset + 1}`,
-      description: `[Smt ${semLabel}] Mengaplikasikan pengetahuan dan keterampilan ${subjectName} dalam pemecahan masalah kolaboratif.`,
+      description: `Mengaplikasikan pengetahuan dan keterampilan ${subjectName} dalam pemecahan masalah kolaboratif.`,
       atp_order: 2,
       atp_title: `Alur 2: Aplikasi & Proyek (Smt ${semLabel})`,
     },
     {
       code: `${code}-${gradeLevel}.${offset + 2}`,
-      description: `[Smt ${semLabel}] Merefleksikan proses dan hasil belajar ${subjectName} untuk penguatan pemahaman berkelanjutan.`,
+      description: `Merefleksikan proses dan hasil belajar ${subjectName} untuk penguatan pemahaman berkelanjutan.`,
       atp_order: 3,
       atp_title: `Alur 3: Refleksi & Penguatan (Smt ${semLabel})`,
     },
