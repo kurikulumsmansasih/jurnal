@@ -11,7 +11,7 @@ interface BeforeInstallPromptEvent extends Event {
 
 const DISMISS_KEY = "jurnal_pwa_dismissed_until";
 const INSTALLED_KEY = "jurnal_pwa_installed";
-const DISMISS_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari
+const DISMISS_TTL_MS = 10 * 365 * 24 * 60 * 60 * 1000; // Permanen (10 tahun)
 
 function shouldSuppressPrompt(): boolean {
   if (typeof window === "undefined") return true;
@@ -84,6 +84,17 @@ export function PwaRegister() {
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
+
+  useEffect(() => {
+    if (!deferredPrompt || dismissed) return;
+
+    const timer = window.setTimeout(() => {
+      markDismissed();
+      setDismissed(true);
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [deferredPrompt, dismissed]);
 
   if (!deferredPrompt || dismissed) return null;
 
