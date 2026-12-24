@@ -7,7 +7,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   Camera,
-  Check,
   CloudOff,
   Lightbulb,
   Lock,
@@ -43,6 +42,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
+import { MultiSelectDropdown } from "@/components/ui/multi-select";
 import { useToast } from "@/components/ui/toast";
 
 interface JournalFormProps {
@@ -242,14 +242,6 @@ export function JournalForm({
     photos,
     attendanceMap,
   ]);
-
-  const toggleArrayItem = (
-    list: string[],
-    setList: React.Dispatch<React.SetStateAction<string[]>>,
-    val: string
-  ) => {
-    setList(list.includes(val) ? list.filter((i) => i !== val) : [...list, val]);
-  };
 
   const filteredStudents = useMemo(() => {
     const q = studentSearch.trim().toLowerCase();
@@ -648,38 +640,26 @@ export function JournalForm({
             {learningObjectives.length === 0 ? (
               <p className="rounded-lg border border-dashed border-slate-300 p-3 text-xs text-slate-500 dark:border-zinc-700">
                 Belum ada TP untuk mapel & tingkat ini. Anda tetap dapat mengisi materi di bawah atau{" "}
-                <Link href="/tp" className="font-semibold text-emerald-700 underline">
+                <Link href="/tp" className="font-semibold text-[#297bbf] underline">
                   tambah TP terlebih dahulu
                 </Link>
                 .
               </p>
             ) : (
-              <div className="flex flex-wrap gap-2">
-                {learningObjectives.map((tp) => {
-                  const selected = tpIds.includes(tp.id);
-                  return (
-                    <button
-                      key={tp.id}
-                      type="button"
-                      disabled={isLocked}
-                      onClick={() => toggleArrayItem(tpIds, setTpIds, tp.id)}
-                      className={`touch-target flex items-center gap-1.5 rounded-lg border px-3 py-2 text-left text-xs transition-colors ${
-                        selected
-                          ? "border-emerald-600 bg-emerald-50 font-medium text-emerald-900 dark:border-emerald-500 dark:bg-emerald-950/60 dark:text-emerald-200"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                      }`}
-                    >
-                      {selected && <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />}
-                      <span>
-                        <strong className="text-[#297bbf]">
-                          [ATP #{tp.atp_order ?? 1}]
-                        </strong>{" "}
-                        <strong>{tp.code}</strong>: {tp.description}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+              <MultiSelectDropdown
+                options={learningObjectives.map((tp) => ({
+                  value: tp.id,
+                  badge: `[ATP #${tp.atp_order ?? 1}] ${tp.code}`,
+                  label: tp.description,
+                }))}
+                selected={tpIds}
+                onChange={setTpIds}
+                disabled={isLocked}
+                searchable
+                accentColor="blue"
+                placeholder="Pilih Tujuan Pembelajaran (bisa lebih dari 1)..."
+                searchPlaceholder="Cari kode atau isi TP..."
+              />
             )}
           </div>
 
@@ -688,29 +668,17 @@ export function JournalForm({
             <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-zinc-300">
               Prinsip Pembelajaran *
             </label>
-            <div className="flex flex-wrap gap-2">
-              {LEARNING_PRINCIPLES.map((item) => {
-                const selected = principles.includes(item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() =>
-                      toggleArrayItem(principles, setPrinciples, item.id)
-                    }
-                    className={`touch-target inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
-                      selected
-                        ? "border-emerald-600 bg-emerald-600 text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                    }`}
-                  >
-                    {selected && <Check className="h-3.5 w-3.5" />}
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <MultiSelectDropdown
+              options={LEARNING_PRINCIPLES.map((item) => ({
+                value: item.id,
+                label: item.label,
+              }))}
+              selected={principles}
+              onChange={setPrinciples}
+              disabled={isLocked}
+              accentColor="emerald"
+              placeholder="Pilih Prinsip Pembelajaran (bisa lebih dari 1)..."
+            />
           </div>
 
           {/* Pengalaman Belajar */}
@@ -718,27 +686,17 @@ export function JournalForm({
             <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-zinc-300">
               Pengalaman / Tahap Belajar *
             </label>
-            <div className="flex flex-wrap gap-2">
-              {LEARNING_PHASES.map((item) => {
-                const selected = phases.includes(item.id);
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() => toggleArrayItem(phases, setPhases, item.id)}
-                    className={`touch-target inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition-colors ${
-                      selected
-                        ? "border-teal-600 bg-teal-600 text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                    }`}
-                  >
-                    {selected && <Check className="h-3.5 w-3.5" />}
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <MultiSelectDropdown
+              options={LEARNING_PHASES.map((item) => ({
+                value: item.id,
+                label: item.label,
+              }))}
+              selected={phases}
+              onChange={setPhases}
+              disabled={isLocked}
+              accentColor="teal"
+              placeholder="Pilih Pengalaman Belajar (bisa lebih dari 1)..."
+            />
           </div>
         </CardContent>
       </Card>
@@ -1168,28 +1126,19 @@ export function JournalForm({
             <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-zinc-300">
               Tag Cepat Situasi & Kendala Kelas
             </label>
-            <div className="flex flex-wrap gap-2">
-              {OBSTACLE_QUICK_TAGS.map((tag) => {
-                const selected = obstacleTags.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    disabled={isLocked}
-                    onClick={() =>
-                      toggleArrayItem(obstacleTags, setObstacleTags, tag)
-                    }
-                    className={`touch-target rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                      selected
-                        ? "border-slate-900 bg-slate-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                    }`}
-                  >
-                    {tag}
-                  </button>
-                );
-              })}
-            </div>
+            <MultiSelectDropdown
+              options={OBSTACLE_QUICK_TAGS.map((tag) => ({
+                value: tag,
+                label: tag,
+              }))}
+              selected={obstacleTags}
+              onChange={setObstacleTags}
+              disabled={isLocked}
+              searchable
+              accentColor="slate"
+              placeholder="Pilih tag situasi / kendala kelas (bisa lebih dari 1)..."
+              searchPlaceholder="Cari tag kendala..."
+            />
           </div>
 
           <div className="space-y-1.5">
@@ -1264,7 +1213,7 @@ export function JournalForm({
 
       {/* Action Buttons */}
       {!isLocked && (
-        <div className="sticky bottom-16 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:bottom-4">
+        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
           <p className="text-xs text-slate-600 dark:text-zinc-400">
             Absensi:{" "}
             <strong className="text-emerald-700 dark:text-emerald-400">

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -12,10 +12,12 @@ import {
   Home,
   LayoutDashboard,
   LogOut,
+  Menu,
   PlusCircle,
   Target,
   UserCheck,
   UserCog,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { useIframeMode } from "@/lib/utils/iframe";
@@ -111,6 +113,7 @@ export function AppShell({
   const pathname = usePathname();
   const router = useRouter();
   const inIframe = useIframeMode();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pendingNav, setPendingNav] = useState<{
     href: string;
     fromPathname: string;
@@ -119,12 +122,22 @@ export function AppShell({
   const pendingHref =
     pendingNav && pendingNav.fromPathname === pathname ? pendingNav.href : null;
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
   const isNavActive = (href: string) => {
     const target = pendingHref ?? pathname;
     return href === "/" ? target === "/" : target.startsWith(href);
   };
 
   const handleNavClick = (href: string) => {
+    setMobileMenuOpen(false);
     if (href !== pathname) {
       setPendingNav({ href, fromPathname: pathname });
     }
@@ -133,8 +146,6 @@ export function AppShell({
   const visibleItems = NAV_ITEMS.filter((item) =>
     item.roles.includes(profile.role)
   );
-  // Bottom nav mobile maksimal 5 item utama agar nyaman di layar kecil
-  const mobileItems = visibleItems.slice(0, 5);
 
   const handleSignOut = async () => {
     clearMasterCache();
@@ -146,29 +157,50 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100">
-      {/* Desktop Sidebar */}
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="no-print fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px] md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Sidebar (Desktop Fixed + Mobile Slide-Over Drawer) */}
       <aside
         suppressHydrationWarning
+        aria-label="Navigasi utama"
         className={cn(
-          "no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 md:flex",
+          "no-print fixed inset-y-0 left-0 z-50 flex w-72 flex-col border-r border-slate-200 bg-white shadow-xl transition-transform duration-200 ease-out dark:border-zinc-800 dark:bg-zinc-900 md:z-30 md:w-64 md:translate-x-0 md:shadow-none",
+          mobileMenuOpen ? "translate-x-0" : "-translate-x-full",
           inIframe && "md:w-56"
         )}
       >
-        <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-4 dark:border-zinc-800">
-          <img
-            src="/icons/logo_jurnal.webp"
-            alt="Logo JURNAL"
-            decoding="async"
-            className="h-9 w-9 shrink-0 rounded-lg object-contain"
-          />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-zinc-100">
-              JURNAL
-            </p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
-              {schoolName}
-            </p>
+        <div className="flex h-16 items-center justify-between gap-2 border-b border-slate-200 px-4 dark:border-zinc-800">
+          <div className="flex min-w-0 items-center gap-3">
+            <img
+              src="/icons/logo_jurnal.webp"
+              alt="Logo JURNAL"
+              decoding="async"
+              className="h-9 w-9 shrink-0 rounded-lg object-contain"
+            />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-bold tracking-tight text-slate-900 dark:text-zinc-100">
+                JURNAL
+              </p>
+              <p className="truncate text-[11px] text-slate-500 dark:text-zinc-400">
+                {schoolName}
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label="Tutup menu"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100 md:hidden"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
@@ -228,6 +260,15 @@ export function AppShell({
             </div>
           )}
           <div className="flex items-center gap-2.5 md:hidden">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-label={mobileMenuOpen ? "Tutup menu navigasi" : "Buka menu navigasi"}
+              aria-expanded={mobileMenuOpen}
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 active:scale-95 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             <img
               src="/icons/logo_jurnal.webp"
               alt="Logo JURNAL"
@@ -266,45 +307,17 @@ export function AppShell({
         {/* Page Content */}
         <main
           className={cn(
-            "mx-auto w-full max-w-6xl flex-1 pb-24 md:pb-8",
+            "mx-auto w-full max-w-6xl flex-1 pb-8",
             inIframe ? "p-3 sm:p-4" : "px-3 py-4 sm:p-6"
           )}
         >
           {children}
         </main>
 
-        <footer className="no-print border-t border-slate-200 px-4 py-3 pb-24 text-center text-xs text-slate-400 dark:border-zinc-800 dark:text-zinc-500 md:pb-3">
+        <footer className="no-print border-t border-slate-200 px-4 py-3 text-center text-xs text-slate-400 dark:border-zinc-800 dark:text-zinc-500">
           © 2026 Mufazpedia. Seluruh hak cipta dilindungi.
         </footer>
       </div>
-
-      {/* Mobile Bottom Navigation */}
-      <nav
-        suppressHydrationWarning
-        className="no-print fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95 md:hidden"
-      >
-        {mobileItems.map((item) => {
-          const Icon = item.icon;
-          const active = isNavActive(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch={true}
-              onClick={() => handleNavClick(item.href)}
-              className={cn(
-                "flex min-h-[48px] min-w-[56px] flex-1 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1 text-[11px] font-medium transition-all active:scale-95",
-                active
-                  ? "bg-[#eff6fc]/80 text-[#297bbf] dark:bg-[#297bbf]/15 dark:text-[#60a5fa]"
-                  : "text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-100"
-              )}
-            >
-              <Icon className="h-5 w-5" />
-              <span className="truncate">{item.shortLabel}</span>
-            </Link>
-          );
-        })}
-      </nav>
     </div>
   );
 }
