@@ -344,10 +344,16 @@ export function JournalForm({
 
     setUploadingPhoto(true);
     try {
-      const compressed = await compressImageToWebP(file);
+      const compressed = await compressImageToWebP(file, {
+        contextLabel: `${className} • ${subjectName}`,
+        includeLocation: true,
+        enabled: true,
+      });
       const info = `${formatBytes(compressed.originalSize)} → ${formatBytes(
         compressed.compressedSize
-      )} (WebP ${compressed.width}×${compressed.height})`;
+      )} (WebP ${compressed.width}×${compressed.height}${
+        compressed.hasLocation ? " + Waktu & Lokasi" : " + Waktu"
+      })`;
 
       const supabase = createClient();
       const uniqueId =
@@ -1172,10 +1178,10 @@ export function JournalForm({
             />
           </div>
 
-          {/* Upload Foto Terkompresi WebP */}
+          {/* Upload Foto Terkompresi WebP + Watermark */}
           <div className="space-y-2">
             <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
-              Dokumentasi Kegiatan (Opsional, maks. 2 foto, otomatis dikompresi WebP &lt; 150 KB)
+              Dokumentasi Kegiatan (Opsional, maks. 2 foto, otomatis dikompresi WebP &le; 120 KB + watermark waktu &amp; lokasi jika GPS aktif)
             </label>
             <div className="flex flex-wrap items-start gap-3">
               {photos.map((photo, idx) => (
@@ -1213,7 +1219,7 @@ export function JournalForm({
               {!isLocked && photos.length < 2 && (
                 <label className="flex h-24 w-36 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400">
                   <Camera className="h-5 w-5 text-emerald-600" />
-                  <span>{uploadingPhoto ? "Mengompresi..." : "Tambah Foto"}</span>
+                  <span>{uploadingPhoto ? "Memproses..." : "Tambah Foto"}</span>
                   <input
                     type="file"
                     accept="image/*"
