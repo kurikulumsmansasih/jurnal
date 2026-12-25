@@ -1,5 +1,6 @@
-const CACHE_NAME = "jurnal-smansasih-v3";
-const APP_SHELL = ["/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE_NAME = "jurnal-smansasih-v4";
+const OFFLINE_FALLBACK = "/offline.html";
+const APP_SHELL = ["/manifest.webmanifest", "/icons/icon.svg", OFFLINE_FALLBACK];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -55,7 +56,9 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(async () => {
           const cached = await caches.match(request);
-          return cached || Response.error();
+          if (cached) return cached;
+          const fallback = await caches.match(OFFLINE_FALLBACK);
+          return fallback || Response.error();
         })
     );
     return;

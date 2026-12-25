@@ -126,37 +126,48 @@ export function LaporanClient({
   }, [month, teacherFilter, filtered.length]);
 
   useEffect(() => {
+    let active = true;
     const appUrl =
       process.env.NEXT_PUBLIC_APP_URL ||
       (typeof window !== "undefined" ? window.location.origin : "");
-    const endDateLabel = formatEndOfMonthIndonesianDate(month);
-    const params = new URLSearchParams({
-      ref: verifyCode,
-      periode: month,
-      guru: selectedTeacher?.full_name ?? "Seluruh Guru",
-      jumlah: String(filtered.length),
-      kepsek: headmasterName,
-      nip_kepsek: headmasterNip,
-      disahkan: endDateLabel,
-      status: hasValidatedJournal ? "sah" : "terdaftar",
-    });
-    const verifyUrl = `${appUrl}/verifikasi?${params.toString()}`;
 
-    import("qrcode")
-      .then(({ default: QRCode }) =>
-        QRCode.toDataURL(verifyUrl, { width: 160, margin: 1 })
-      )
-      .then(setQrDataUrl)
-      .catch(() => undefined);
-  }, [
-    verifyCode,
-    month,
-    selectedTeacher,
-    filtered.length,
-    headmasterName,
-    headmasterNip,
-    hasValidatedJournal,
-  ]);
+    const generateQr = async () => {
+      let resolvedRef = verifyCode;
+      try {
+        const res = await fetch("/api/laporan/verifikasi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            periodMonth: month,
+            teacherId: teacherFilter !== "all" ? teacherFilter : null,
+            classId: classFilter !== "all" ? classFilter : null,
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { refCode?: string };
+          if (data.refCode) resolvedRef = data.refCode;
+        }
+      } catch {
+        // Offline / belum terhubung: tetap tampilkan QR dengan kode lokal
+      }
+
+      if (!active) return;
+      const params = new URLSearchParams({
+        ref: resolvedRef,
+        periode: month,
+      });
+      const verifyUrl = `${appUrl}/verifikasi?${params.toString()}`;
+
+      const { default: QRCode } = await import("qrcode");
+      const url = await QRCode.toDataURL(verifyUrl, { width: 160, margin: 1 });
+      if (active) setQrDataUrl(url);
+    };
+
+    generateQr().catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [verifyCode, month, teacherFilter, classFilter]);
 
   const handleExportExcel = async () => {
     const XLSX = await import("xlsx");

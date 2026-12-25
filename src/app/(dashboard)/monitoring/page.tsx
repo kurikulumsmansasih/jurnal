@@ -1,4 +1,4 @@
-import { requireProfile } from "@/lib/auth/session";
+import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
   formatIndonesianDate,
@@ -33,11 +33,7 @@ export default async function MonitoringPage() {
   const thirtyDaysAgoDate = new Date(Date.UTC(ty, tm - 1, td - 30));
   const thirtyDaysAgo = thirtyDaysAgoDate.toISOString().slice(0, 10);
 
-  const { data: activeYear } = await supabase
-    .from("academic_years")
-    .select("id")
-    .eq("is_active", true)
-    .maybeSingle();
+  const activeYear = await getActiveAcademicYear();
 
   const [
     { data: statsRpc },

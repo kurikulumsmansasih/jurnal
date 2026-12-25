@@ -140,6 +140,19 @@ export async function DELETE(request: Request) {
 
     const adminClient = createAdminClient();
 
+    const { data: targetProfile } = await adminClient
+      .from("profiles")
+      .select("email, role")
+      .eq("id", id)
+      .maybeSingle();
+
+    if (targetProfile?.email === "admin@smansasihsmart.online") {
+      return NextResponse.json(
+        { error: "Akun admin utama dilindungi dan tidak dapat dihapus." },
+        { status: 403 }
+      );
+    }
+
     // Hapus dari auth.users terlebih dahulu (jika ada)
     const { error: deleteError } = await adminClient.auth.admin.deleteUser(id);
     if (

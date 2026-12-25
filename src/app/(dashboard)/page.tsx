@@ -11,7 +11,7 @@ import {
   PlusCircle,
   UserCheck,
 } from "lucide-react";
-import { requireProfile } from "@/lib/auth/session";
+import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
   formatIndonesianDate,
@@ -50,11 +50,7 @@ export default async function BerandaPage() {
   const yesterday = getPreviousWorkdayDate(today);
   const yesterdayDow = getIsoDayOfWeekWib(new Date(`${yesterday}T12:00:00+07:00`));
 
-  const { data: activeYear } = await supabase
-    .from("academic_years")
-    .select("id, name, semester")
-    .eq("is_active", true)
-    .maybeSingle();
+  const activeYear = await getActiveAcademicYear();
 
   const [
     { data: lessonHours },

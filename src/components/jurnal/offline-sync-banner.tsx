@@ -116,6 +116,45 @@ async function pushDraftToSupabase(
   supabase: ReturnType<typeof createClient>,
   draft: OfflineJournalDraft
 ): Promise<boolean> {
+  // Gunakan RPC transaksi atomik bila migrasi 008 sudah diterapkan
+  const { error: rpcError } = await supabase.rpc(
+    "upsert_journal_with_attendance",
+    {
+      p_schedule_id: draft.schedule_id,
+      p_substitution_id: draft.substitution_id,
+      p_academic_year_id: draft.academic_year_id,
+      p_date: draft.date,
+      p_meeting_number: draft.meeting_number,
+      p_teacher_id: draft.teacher_id,
+      p_class_id: draft.class_id,
+      p_subject_id: draft.subject_id,
+      p_tp_ids: draft.tp_ids,
+      p_learning_principles: draft.learning_principles,
+      p_learning_phases: draft.learning_phases,
+      p_material_summary: draft.material_summary,
+      p_activity_summary: draft.activity_summary,
+      p_outcome_status: draft.outcome_status,
+      p_next_meeting_note: draft.next_meeting_note,
+      p_obstacle_tags: draft.obstacle_tags,
+      p_reflection_note: draft.reflection_note,
+      p_photo_urls: draft.photo_urls,
+      p_status: draft.target_status,
+      p_attendance: draft.attendance.map((a) => ({
+        student_id: a.student_id,
+        status: a.status,
+        note: a.note,
+      })),
+    }
+  );
+
+  if (!rpcError) return true;
+
+  // Fallback jika fungsi RPC belum tersedia di database
+  const rpcMissing =
+    rpcError.code === "PGRST202" ||
+    rpcError.message.toLowerCase().includes("upsert_journal_with_attendance");
+  if (!rpcMissing) return false;
+
   const existingQuery = supabase
     .from("journals")
     .select("id")

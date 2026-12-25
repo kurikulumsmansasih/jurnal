@@ -22,6 +22,25 @@ export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
   return (profile as Profile | null) ?? null;
 });
 
+export interface ActiveAcademicYearSummary {
+  id: string;
+  name: string;
+  semester: "ganjil" | "genap";
+}
+
+export const getActiveAcademicYear = cache(
+  async (): Promise<ActiveAcademicYearSummary | null> => {
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("academic_years")
+      .select("id, name, semester")
+      .eq("is_active", true)
+      .maybeSingle();
+
+    return (data as ActiveAcademicYearSummary | null) ?? null;
+  }
+);
+
 export async function requireProfile(allowedRoles?: UserRole[]): Promise<Profile> {
   const profile = await getCurrentProfile();
   if (!profile) {

@@ -1,4 +1,4 @@
-import { requireProfile } from "@/lib/auth/session";
+import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { TpManager } from "@/components/tp/tp-manager";
 import type { Subject } from "@/types/database";
@@ -11,13 +11,9 @@ export default async function TpPage() {
   const profile = await requireProfile(["guru", "waka_kurikulum"]);
   const supabase = await createClient();
 
-  const [{ data: activeYear }, { data: subjects }, { data: tps }, { data: adminProfiles }] =
+  const [activeYear, { data: subjects }, { data: tps }, { data: adminProfiles }] =
     await Promise.all([
-      supabase
-        .from("academic_years")
-        .select("id")
-        .eq("is_active", true)
-        .maybeSingle(),
+      getActiveAcademicYear(),
       supabase
         .from("subjects")
         .select("id, code, name, group_name")

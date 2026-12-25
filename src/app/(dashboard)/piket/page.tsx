@@ -1,4 +1,4 @@
-import { requireProfile } from "@/lib/auth/session";
+import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
   formatIndonesianDate,
@@ -27,11 +27,7 @@ export default async function PiketPage() {
   const today = getTodayWibDate();
   const todayDow = getIsoDayOfWeekWib();
 
-  const { data: activeYear } = await supabase
-    .from("academic_years")
-    .select("id")
-    .eq("is_active", true)
-    .maybeSingle();
+  const activeYear = await getActiveAcademicYear();
 
   const [
     { data: schedules },

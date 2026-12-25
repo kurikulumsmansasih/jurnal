@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sedang Offline — JURNAL</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+        display: flex;
+        min-height: 100vh;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+      }
+      .card {
+        max-width: 420px;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 16px;
+        padding: 28px 24px;
+        text-align: center;
+        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+      }
+      p {
+        margin: 0 0 20px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #475569;
+      }
+      button {
+        background: #297bbf;
+        color: #ffffff;
+        border: 0;
+        border-radius: 10px;
+        padding: 11px 18px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #21649c;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>Anda Sedang Offline</h1>
+      <p>
+        Koneksi internet terputus sehingga halaman ini belum dapat dimuat.
+        Draft jurnal yang sudah disimpan di perangkat tetap aman dan akan
+        disinkronkan saat koneksi kembali.
+      </p>
+      <button type="button" onclick="window.location.reload()">
+        Coba Muat Ulang
+      </button>
+    </main>
+  </body>
+</html>

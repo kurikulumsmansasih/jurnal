@@ -119,6 +119,20 @@ export async function listPendingSyncDrafts(): Promise<OfflineJournalDraft[]> {
       req.onerror = () => reject(req.error);
     });
   } catch {
-    return [];
+    if (typeof window === "undefined") return [];
+    const results: OfflineJournalDraft[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const storageKey = window.localStorage.key(i);
+      if (!storageKey || !storageKey.startsWith("jurnal_draft_")) continue;
+      try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw) as OfflineJournalDraft;
+        if (parsed.pending_sync) results.push(parsed);
+      } catch {
+        // Abaikan entri localStorage yang korup
+      }
+    }
+    return results;
   }
 }

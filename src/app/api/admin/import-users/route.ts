@@ -56,41 +56,70 @@ export async function POST(request: Request) {
     let created = 0;
     const errors: string[] = [];
 
-    for (const row of parsed.data.users) {
-      const cleanId = row.identifier.trim().toLowerCase();
-      const email = cleanId.includes("@")
-        ? cleanId
-        : `${cleanId}@smansasihsmart.online`;
+    const BATCH_SIZE = 5;
+    const users = parsed.data.users;
 
-      const { data: authUser, error: createError } =
-        await adminClient.auth.admin.createUser({
-          email,
-          password: row.password,
-          email_confirm: true,
-          user_metadata: {
-            full_name: row.full_name.trim(),
-          },
-        });
+    for (let i = 0; i < users.length; i += BATCH_SIZE) {
+      const batch = users.slice(i, i + BATCH_SIZE);
+      const results = await Promise.allSettled(
+        batch.map(async (row) => {
+          const cleanId = row.identifier.trim().toLowerCase();
+          const email = cleanId.includes("@")
+            ? cleanId
+            : `${cleanId}@smansasihsmart.online`;
 
-      if (createError || !authUser.user) {
-        errors.push(`${email}: ${createError?.message ?? "Gagal membuat akun"}`);
-        continue;
-      }
+          const { data: authUser, error: createError } =
+            await adminClient.auth.admin.createUser({
+              email,
+              password: row.password,
+              email_confirm: true,
+              user_metadata: {
+                full_name: row.full_name.trim(),
+              },
+            });
 
-      const { error: profileError } = await adminClient
-        .from("profiles")
-        .update({
-          full_name: row.full_name.trim(),
-          nip_nuptk: row.nip_nuptk?.trim() || null,
-          role: row.role,
-          is_active: true,
+          if (createError || !authUser.user) {
+            return {
+              ok: false as const,
+              error: `${email}: ${createError?.message ?? "Gagal membuat akun"}`,
+            };
+          }
+
+          const { error: profileError } = await adminClient
+            .from("profiles")
+            .update({
+              full_name: row.full_name.trim(),
+              nip_nuptk: row.nip_nuptk?.trim() || null,
+              role: row.role,
+              is_active: true,
+            })
+            .eq("id", authUser.user.id);
+
+          if (profileError) {
+            return {
+              ok: false as const,
+              error: `${email}: Akun dibuat, gagal update profil`,
+            };
+          }
+
+          return { ok: true as const };
         })
-        .eq("id", authUser.user.id);
+      );
 
-      if (profileError) {
-        errors.push(`${email}: Akun dibuat, gagal update profil`);
-      } else {
-        created++;
+      for (const result of results) {
+        if (result.status === "fulfilled") {
+          if (result.value.ok) {
+            created++;
+          } else {
+            errors.push(result.value.error);
+          }
+        } else {
+          errors.push(
+            result.reason instanceof Error
+              ? result.reason.message
+              : "Gagal memproses satu akun"
+          );
+        }
       }
     }
 
