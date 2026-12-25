@@ -776,12 +776,14 @@ export function JournalForm({
             <label className="text-xs font-medium text-slate-700 dark:text-zinc-300">
               Ringkasan Materi / Topik *
             </label>
-            <Input
+            <Textarea
               required
+              rows={3}
               disabled={isLocked}
               value={materialSummary}
               onChange={(e) => setMaterialSummary(e.target.value)}
               placeholder="Contoh: Sifat-sifat bilangan berpangkat dan penerapannya"
+              className="min-h-[88px] resize-y"
             />
           </div>
 
@@ -1179,11 +1181,12 @@ export function JournalForm({
               Catatan Refleksi Singkat (Opsional)
             </label>
             <Textarea
+              rows={4}
               disabled={isLocked}
               value={reflectionNote}
               onChange={(e) => setReflectionNote(e.target.value)}
               placeholder="Catatan reflektif guru tentang respon belajar siswa..."
-              className="min-h-[70px]"
+              className="min-h-[112px] resize-y"
             />
           </div>
 
@@ -1283,9 +1286,9 @@ export function JournalForm({
         </CardContent>
       </Card>
 
-      {/* Action Buttons */}
+      {/* Action Buttons: statis di bawah pada mobile, sticky di desktop */}
       {!isLocked && (
-        <div className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md backdrop-blur dark:border-zinc-800 dark:bg-zinc-900/95">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3 shadow-xs md:sticky md:bottom-4 md:z-10 md:bg-white/95 md:shadow-md md:backdrop-blur dark:border-zinc-800 dark:bg-zinc-900 md:dark:bg-zinc-900/95">
           <p className="text-xs text-slate-600 dark:text-zinc-400">
             Absensi:{" "}
             <strong className="text-emerald-700 dark:text-emerald-400">
