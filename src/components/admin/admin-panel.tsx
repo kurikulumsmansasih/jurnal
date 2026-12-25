@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import {
   Building2,
   CalendarCog,
+  Copy,
   Download,
   GraduationCap,
   Pencil,
@@ -195,14 +196,27 @@ export function AdminPanel({
   const [deleteUserTarget, setDeleteUserTarget] = useState<Profile | null>(null);
   const [deletingUser, setDeletingUser] = useState(false);
 
+  // Daftar guru untuk dropdown jadwal (kecualikan akun admin agar tidak salah pilih)
+  const teacherOptions = profiles.filter(
+    (p) => p.is_active && p.role !== "admin"
+  );
+  const previousAcademicYears = activeAy
+    ? academicYears.filter((a) => a.id !== activeAy.id)
+    : [];
+
   // Tambah Jadwal cepat & daftar jadwal default semester
-  const [schTeacherId, setSchTeacherId] = useState(profiles[0]?.id ?? "");
+  const [schTeacherId, setSchTeacherId] = useState(
+    teacherOptions[0]?.id ?? profiles[0]?.id ?? ""
+  );
   const [schSubjectId, setSchSubjectId] = useState(subjects[0]?.id ?? "");
-  const [schClassId, setSchClassId] = useState(classes[0]?.id ?? "");
+  const [schClassId, setSchClassId] = useState(
+    sortedClasses[0]?.id ?? classes[0]?.id ?? ""
+  );
   const [schDow, setSchDow] = useState(1);
   const [schStart, setSchStart] = useState(1);
   const [schEnd, setSchEnd] = useState(2);
   const [savingSchedule, setSavingSchedule] = useState(false);
+  const [copyingStudents, setCopyingStudents] = useState(false);
   const [schFilterDay, setSchFilterDay] = useState<string>("all");
   const [schSearch, setSchSearch] = useState("");
   const debouncedSchSearch = useDebounce(schSearch, 300);
@@ -602,6 +616,126 @@ export function AdminPanel({
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Siswa");
     XLSX.writeFile(wb, "template-import-siswa.xlsx");
+  };
+
+  const handleCopyStudentsFromPreviousSemester = async () => {
+    if (!activeAy || previousAcademicYears.length === 0) return;
+    setCopyingStudents(true);
+    try {
+      const supabase = createClient();
+      const currentClassByName = new Map(
+        sortedClasses.map((c) => [c.name.trim().toUpperCase(), c.id])
+      );
+      if (currentClassByName.size === 0) {
+        toast({
+          type: "error",
+          title: "Belum ada kelas di semester aktif",
+          description: "Tambahkan kelas terlebih dahulu sebelum menyalin siswa.",
+        });
+        return;
+      }
+
+      // Cari semester sebelumnya yang memiliki data siswa aktif
+      let sourceAy: AcademicYear | null = null;
+      let sourceClasses: { id: string; name: string }[] = [];
+      let sourceStudents: {
+        class_id: string;
+        nis: string | null;
+        nisn: string | null;
+        full_name: string;
+        gender: string;
+      }[] = [];
+
+      for (const candidate of previousAcademicYears) {
+        const { data: clsRows } = await supabase
+          .from("classes")
+          .select("id, name")
+          .eq("academic_year_id", candidate.id);
+        if (!clsRows || clsRows.length === 0) continue;
+
+        const { data: stuRows } = await supabase
+          .from("students")
+          .select("class_id, nis, nisn, full_name, gender")
+          .in(
+            "class_id",
+            clsRows.map((c) => c.id)
+          )
+          .eq("is_active", true);
+
+        if (stuRows && stuRows.length > 0) {
+          sourceAy = candidate;
+          sourceClasses = clsRows;
+          sourceStudents = stuRows;
+          break;
+        }
+      }
+
+      if (!sourceAy || sourceStudents.length === 0) {
+        toast({
+          type: "error",
+          title: "Tidak ada siswa ditemukan di semester sebelumnya",
+          description: "Gunakan tombol Import Siswa untuk memasukkan data siswa baru.",
+        });
+        return;
+      }
+
+      const oldToNewClassId = new Map<string, string>();
+      for (const oldCls of sourceClasses) {
+        const newId = currentClassByName.get(oldCls.name.trim().toUpperCase());
+        if (newId) oldToNewClassId.set(oldCls.id, newId);
+      }
+
+      const existingKeys = new Set(
+        activeStudents.map(
+          (s) => `${s.class_id}::${s.full_name.trim().toLowerCase()}`
+        )
+      );
+
+      const payload = sourceStudents
+        .map((st) => {
+          const targetClassId = oldToNewClassId.get(st.class_id);
+          if (!targetClassId) return null;
+          const dedupeKey = `${targetClassId}::${st.full_name.trim().toLowerCase()}`;
+          if (existingKeys.has(dedupeKey)) return null;
+          existingKeys.add(dedupeKey);
+          return {
+            class_id: targetClassId,
+            nis: st.nis,
+            nisn: st.nisn,
+            full_name: st.full_name,
+            gender: st.gender === "P" ? "P" : "L",
+            is_active: true,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+
+      if (payload.length === 0) {
+        toast({
+          type: "info",
+          title: "Tidak ada siswa baru untuk disalin",
+          description:
+            "Seluruh siswa dengan nama kelas yang cocok sudah ada di semester aktif.",
+        });
+        return;
+      }
+
+      const { error } = await supabase.from("students").insert(payload);
+      if (error) throw error;
+
+      toast({
+        type: "success",
+        title: `${payload.length} siswa berhasil disalin`,
+        description: `Disalin dari TA ${sourceAy.name} (${sourceAy.semester === "ganjil" ? "Ganjil" : "Genap"}) ke semester aktif.`,
+      });
+      router.refresh();
+    } catch {
+      toast({
+        type: "error",
+        title: "Gagal menyalin siswa dari semester sebelumnya",
+      });
+    } finally {
+      setCopyingStudents(false);
+    }
   };
 
   const handleImportStudents = async (
@@ -1501,6 +1635,22 @@ export function AdminPanel({
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
+                {previousAcademicYears.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={copyingStudents}
+                    onClick={handleCopyStudentsFromPreviousSemester}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>
+                      {copyingStudents
+                        ? "Menyalin..."
+                        : "Salin dari Semester Lalu"}
+                    </span>
+                  </Button>
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -1723,11 +1873,13 @@ export function AdminPanel({
                   value={schTeacherId}
                   onChange={(e) => setSchTeacherId(e.target.value)}
                 >
-                  {profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.full_name || p.email}
-                    </option>
-                  ))}
+                  {(teacherOptions.length > 0 ? teacherOptions : profiles).map(
+                    (p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.full_name || p.email}
+                      </option>
+                    )
+                  )}
                 </Select>
                 <Select
                   value={schSubjectId}
