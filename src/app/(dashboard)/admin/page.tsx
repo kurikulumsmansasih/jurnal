@@ -1,4 +1,4 @@
-import { requireProfile } from "@/lib/auth/session";
+import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { AdminPanel } from "@/components/admin/admin-panel";
 import type {
@@ -16,6 +16,15 @@ export const metadata = {
 export default async function AdminPage() {
   const currentProfile = await requireProfile(["admin"]);
   const supabase = await createClient();
+  const activeYear = await getActiveAcademicYear();
+
+  const classesQuery = supabase
+    .from("classes")
+    .select("id, academic_year_id, name, grade_level, homeroom_teacher_id")
+    .order("name");
+  if (activeYear) {
+    classesQuery.eq("academic_year_id", activeYear.id);
+  }
 
   const [
     { data: school },
@@ -39,10 +48,7 @@ export default async function AdminPage() {
         "id, name, semester, start_date, end_date, lock_day_of_month, is_active, created_at, updated_at"
       )
       .order("start_date", { ascending: false }),
-    supabase
-      .from("classes")
-      .select("id, academic_year_id, name, grade_level, homeroom_teacher_id")
-      .order("name"),
+    classesQuery,
     supabase
       .from("subjects")
       .select("id, code, name, group_name")

@@ -79,24 +79,32 @@ export default async function IsiJurnalPage({
         ? `Jam ke-${schedule.lesson_hour_start}–${schedule.lesson_hour_end}`
         : `Jam ke-${schedule.lesson_hour_start}`;
   } else {
-    const [{ data: activeYear }, { data: classesRaw }, { data: subjectsRaw }] =
-      await Promise.all([
-        supabase
-          .from("academic_years")
-          .select("id")
-          .eq("is_active", true)
-          .maybeSingle(),
-        supabase
-          .from("classes")
-          .select("id, academic_year_id, name, grade_level, homeroom_teacher_id")
-          .order("name"),
-        supabase
-          .from("subjects")
-          .select("id, code, name, group_name")
-          .order("name"),
-      ]);
+    const { data: activeYear } = await supabase
+      .from("academic_years")
+      .select("id")
+      .eq("is_active", true)
+      .maybeSingle();
 
-    allClasses = (classesRaw ?? []) as SchoolClass[];
+    const classesQuery = supabase
+      .from("classes")
+      .select("id, academic_year_id, name, grade_level, homeroom_teacher_id")
+      .order("name");
+    if (activeYear) {
+      classesQuery.eq("academic_year_id", activeYear.id);
+    }
+
+    const [{ data: classesRaw }, { data: subjectsRaw }] = await Promise.all([
+      classesQuery,
+      supabase
+        .from("subjects")
+        .select("id, code, name, group_name")
+        .order("name"),
+    ]);
+
+    const rawClasses = (classesRaw ?? []) as SchoolClass[];
+    allClasses = Array.from(
+      new Map(rawClasses.map((c) => [c.name.trim().toUpperCase(), c])).values()
+    );
     const rawSubjects = (subjectsRaw ?? []) as Subject[];
     const assignedIds = profile.subject_ids ?? [];
     const filteredSubjects =

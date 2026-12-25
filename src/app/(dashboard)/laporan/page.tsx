@@ -1,4 +1,4 @@
-import { requireProfile } from "@/lib/auth/session";
+import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getTodayWibDate } from "@/lib/utils/date";
 import {
@@ -47,6 +47,12 @@ export default async function LaporanPage({
     journalQuery.eq("teacher_id", profile.id);
   }
 
+  const activeYear = await getActiveAcademicYear();
+  const classesQuery = supabase.from("classes").select("id, name").order("name");
+  if (activeYear) {
+    classesQuery.eq("academic_year_id", activeYear.id);
+  }
+
   const [
     { data: school },
     { data: journalsRaw },
@@ -68,7 +74,7 @@ export default async function LaporanPage({
       .select("id, full_name, nip_nuptk, signature_url, role")
       .eq("is_active", true)
       .order("full_name"),
-    supabase.from("classes").select("id, name").order("name"),
+    classesQuery,
     supabase.from("students").select("class_id").eq("is_active", true),
     supabase.from("learning_objectives").select("id, code, description"),
   ]);
@@ -141,6 +147,12 @@ export default async function LaporanPage({
     role: string;
   }[];
 
+  const uniqueClasses = Array.from(
+    new Map(
+      (classes ?? []).map((c) => [c.name.trim().toUpperCase(), c])
+    ).values()
+  );
+
   const teachingProfiles = allProfiles.filter(
     (p) => p.role !== "kepala_sekolah" && p.role !== "admin"
   );
@@ -165,7 +177,7 @@ export default async function LaporanPage({
         headmaster={headmasterProfile}
         journals={journals}
         teachers={teachingProfiles}
-        classes={(classes ?? []) as { id: string; name: string }[]}
+        classes={uniqueClasses as { id: string; name: string }[]}
         defaultMonth={activeMonth}
       />
     </div>

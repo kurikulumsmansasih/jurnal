@@ -100,7 +100,17 @@ export function AdminPanel({
     return 99;
   };
 
-  const sortedClasses = [...classes].sort((a, b) => {
+  // Tahun ajaran
+  const activeAy = academicYears.find((a) => a.is_active) ?? academicYears[0];
+  const activeClasses = activeAy
+    ? classes.filter((c) => c.academic_year_id === activeAy.id)
+    : classes;
+
+  const uniqueClasses = Array.from(
+    new Map(activeClasses.map((c) => [c.name.trim().toUpperCase(), c])).values()
+  );
+
+  const sortedClasses = [...uniqueClasses].sort((a, b) => {
     const rankDiff = getClassRank(a.name) - getClassRank(b.name);
     if (rankDiff !== 0) return rankDiff;
     return a.name.localeCompare(b.name, "id");
@@ -132,8 +142,7 @@ export function AdminPanel({
   const [logoUrl, setLogoUrl] = useState(school?.logo_url ?? "");
   const [savingSchool, setSavingSchool] = useState(false);
 
-  // Tahun ajaran
-  const activeAy = academicYears.find((a) => a.is_active) ?? academicYears[0];
+  // Lock day
   const [lockDay, setLockDay] = useState(activeAy?.lock_day_of_month ?? 3);
 
   // Tambah Kelas & Mapel cepat
@@ -386,11 +395,23 @@ export function AdminPanel({
 
   const handleAddClass = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeAy || !newClassName.trim()) return;
+    const trimmed = newClassName.trim();
+    if (!activeAy || !trimmed) return;
+    const exists = activeClasses.some(
+      (c) => c.name.trim().toLowerCase() === trimmed.toLowerCase()
+    );
+    if (exists) {
+      toast({
+        type: "error",
+        title: "Kelas sudah ada",
+        description: `Kelas "${trimmed}" sudah terdaftar pada semester aktif.`,
+      });
+      return;
+    }
     const supabase = createClient();
     const { error } = await supabase.from("classes").insert({
       academic_year_id: activeAy.id,
-      name: newClassName.trim(),
+      name: trimmed,
       grade_level: newClassGrade,
     });
     if (error) {
@@ -1251,7 +1272,7 @@ export function AdminPanel({
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle>Kelas / Rombel ({classes.length})</CardTitle>
+              <CardTitle>Kelas / Rombel ({sortedClasses.length})</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <form onSubmit={handleAddClass} className="flex max-w-md gap-2">
@@ -1276,7 +1297,7 @@ export function AdminPanel({
                 </Button>
               </form>
               <div className="flex flex-wrap gap-1.5">
-                {classes.map((c) => (
+                {sortedClasses.map((c) => (
                   <Badge key={c.id} variant="secondary">
                     {c.name}
                   </Badge>
@@ -1672,7 +1693,7 @@ export function AdminPanel({
                   value={schClassId}
                   onChange={(e) => setSchClassId(e.target.value)}
                 >
-                  {classes.map((c) => (
+                  {sortedClasses.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
@@ -2150,7 +2171,7 @@ export function AdminPanel({
                       }))
                     }
                   >
-                    {classes.map((c) => (
+                    {sortedClasses.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
