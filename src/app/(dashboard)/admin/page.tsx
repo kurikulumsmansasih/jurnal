@@ -26,6 +26,18 @@ export default async function AdminPage() {
     classesQuery.eq("academic_year_id", activeYear.id);
   }
 
+  const studentsQuery = supabase
+    .from("students")
+    .select(
+      "id, class_id, nis, nisn, full_name, gender, is_active, classes!inner(name, academic_year_id)"
+    )
+    .eq("is_active", true)
+    .order("full_name")
+    .limit(1500);
+  if (activeYear) {
+    studentsQuery.eq("classes.academic_year_id", activeYear.id);
+  }
+
   const [
     { data: school },
     { data: academicYears },
@@ -68,12 +80,7 @@ export default async function AdminPage() {
       .order("day_of_week")
       .order("lesson_hour_start")
       .limit(1000),
-    supabase
-      .from("students")
-      .select("id, class_id, nis, nisn, full_name, gender, is_active, classes(name)")
-      .eq("is_active", true)
-      .order("full_name")
-      .limit(1500),
+    studentsQuery,
   ]);
 
   const schedules = (schedulesRaw ?? []) as never[];

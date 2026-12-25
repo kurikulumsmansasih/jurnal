@@ -335,11 +335,11 @@ export function AdminPanel({
         if (insertErr || !insertedAy) throw insertErr;
         targetAyId = insertedAy.id;
 
-        // Salin kelas & jam pelajaran dari semester sebelumnya
+        // Salin kelas, siswa aktif & jam pelajaran dari semester sebelumnya
         const [{ data: prevClasses }, { data: prevHours }] = await Promise.all([
           supabase
             .from("classes")
-            .select("name, grade_level, homeroom_teacher_id")
+            .select("id, name, grade_level, homeroom_teacher_id")
             .eq("academic_year_id", activeAy.id),
           supabase
             .from("lesson_hours")
@@ -348,14 +348,64 @@ export function AdminPanel({
         ]);
 
         if (prevClasses && prevClasses.length > 0) {
-          await supabase.from("classes").insert(
-            prevClasses.map((c) => ({
-              academic_year_id: targetAyId,
-              name: c.name,
-              grade_level: c.grade_level,
-              homeroom_teacher_id: c.homeroom_teacher_id,
-            }))
+          const { data: insertedClasses, error: classInsertErr } = await supabase
+            .from("classes")
+            .insert(
+              prevClasses.map((c) => ({
+                academic_year_id: targetAyId,
+                name: c.name,
+                grade_level: c.grade_level,
+                homeroom_teacher_id: c.homeroom_teacher_id,
+              }))
+            )
+            .select("id, name");
+
+          if (classInsertErr) throw classInsertErr;
+
+          // Petakan class_id lama -> class_id baru berdasarkan nama kelas,
+          // lalu salin siswa aktif agar riwayat absensi semester lama tetap utuh
+          const newClassByName = new Map(
+            (insertedClasses ?? []).map((c) => [
+              c.name.trim().toUpperCase(),
+              c.id,
+            ])
           );
+          const classIdMap = new Map<string, string>();
+          for (const oldCls of prevClasses) {
+            const newId = newClassByName.get(oldCls.name.trim().toUpperCase());
+            if (newId) classIdMap.set(oldCls.id, newId);
+          }
+
+          const oldClassIds = prevClasses.map((c) => c.id);
+          const { data: prevStudents, error: prevStudentsErr } = await supabase
+            .from("students")
+            .select("class_id, nis, nisn, full_name, gender")
+            .in("class_id", oldClassIds)
+            .eq("is_active", true);
+
+          if (prevStudentsErr) throw prevStudentsErr;
+
+          const studentPayload = (prevStudents ?? [])
+            .map((st) => {
+              const targetClassId = classIdMap.get(st.class_id);
+              if (!targetClassId) return null;
+              return {
+                class_id: targetClassId,
+                nis: st.nis,
+                nisn: st.nisn,
+                full_name: st.full_name,
+                gender: st.gender,
+                is_active: true,
+              };
+            })
+            .filter((x): x is NonNullable<typeof x> => x !== null);
+
+          if (studentPayload.length > 0) {
+            const { error: stuInsertErr } = await supabase
+              .from("students")
+              .insert(studentPayload);
+            if (stuInsertErr) throw stuInsertErr;
+          }
         }
 
         if (prevHours && prevHours.length > 0) {
@@ -379,7 +429,7 @@ export function AdminPanel({
         type: "success",
         title: `Berhasil beralih ke TA ${activeAy.name} Semester Genap`,
         description:
-          "Kelas dan jam pelajaran otomatis disalin. Data Semester Ganjil tetap tersimpan aman.",
+          "Kelas, siswa aktif, dan jam pelajaran otomatis disalin. Data Semester Ganjil tetap tersimpan aman.",
       });
       router.refresh();
     } catch {
