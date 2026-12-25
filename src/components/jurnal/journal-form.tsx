@@ -804,7 +804,7 @@ export function JournalForm({
 
       {/* 3. Absensi Default Hadir */}
       <Card>
-        <CardHeader className="space-y-3">
+        <CardHeader className="space-y-2.5 pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-[#297bbf]" />
@@ -816,7 +816,7 @@ export function JournalForm({
                 variant="outline"
                 size="sm"
                 onClick={resetAllPresent}
-                className="h-8 min-h-[32px] text-xs"
+                className="h-7 min-h-[28px] px-2.5 text-xs"
               >
                 Set Semua Hadir
               </Button>
@@ -826,46 +826,45 @@ export function JournalForm({
           {/* Ringkasan Kehadiran Langsung */}
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <Badge variant="secondary">Total: {students.length}</Badge>
-            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+            <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
               Hadir: {presentCount}
             </span>
-            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
-              A (Alpa): {attendanceCounts.alpa}
+            <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 font-medium text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+              A: {attendanceCounts.alpa}
             </span>
-            <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 font-medium text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
-              I (Izin): {attendanceCounts.izin}
+            <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 font-medium text-sky-800 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300">
+              I: {attendanceCounts.izin}
             </span>
-            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
-              S (Sakit): {attendanceCounts.sakit}
+            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+              S: {attendanceCounts.sakit}
             </span>
             {attendanceCounts.dispensasi > 0 && (
-              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 font-medium text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
-                D (Dispensasi): {attendanceCounts.dispensasi}
+              <span className="inline-flex items-center rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 font-medium text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                D: {attendanceCounts.dispensasi}
               </span>
             )}
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-xs text-slate-500 dark:text-zinc-400">
-            Seluruh siswa otomatis berstatus <strong>H (Hadir)</strong>. Ubah ke{" "}
-            <strong>A</strong> (Alpa), <strong>I</strong> (Izin),{" "}
-            <strong>S</strong> (Sakit), atau <strong>D</strong> (Dispensasi)
-            lalu isi kolom <strong>Keterangan</strong> jika diperlukan.
+        <CardContent className="space-y-2.5 pt-0">
+          <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+            Default <strong>H</strong> (Hadir). Ketuk <strong>A</strong> (Alpa),{" "}
+            <strong>I</strong> (Izin), <strong>S</strong> (Sakit), atau{" "}
+            <strong>D</strong> (Dispensasi) untuk menandai ketidakhadiran.
           </p>
 
           {students.length > 0 && (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
               <Input
-                placeholder="Cari nama atau NIS siswa..."
+                placeholder="Cari nama siswa..."
                 value={studentSearch}
                 onChange={(e) => setStudentSearch(e.target.value)}
-                className="sm:max-w-xs"
+                className="h-9 min-h-[36px] text-xs sm:max-w-xs"
               />
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setAttendanceFilter("all")}
-                  className={`min-h-[36px] rounded-lg border px-3 text-xs font-medium transition-colors ${
+                  className={`min-h-[32px] rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                     attendanceFilter === "all"
                       ? "border-[#297bbf] bg-[#eff6fc] text-[#1a4f7d] dark:border-[#3b93db] dark:bg-[#297bbf]/20 dark:text-[#93c5fd]"
                       : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
@@ -876,7 +875,7 @@ export function JournalForm({
                 <button
                   type="button"
                   onClick={() => setAttendanceFilter("absent")}
-                  className={`min-h-[36px] rounded-lg border px-3 text-xs font-medium transition-colors ${
+                  className={`min-h-[32px] rounded-lg border px-2.5 text-xs font-medium transition-colors ${
                     attendanceFilter === "absent"
                       ? "border-rose-500 bg-rose-50 text-rose-800 dark:border-rose-500 dark:bg-rose-950/50 dark:text-rose-300"
                       : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
@@ -900,8 +899,8 @@ export function JournalForm({
             </p>
           ) : (
             <>
-              {/* Tampilan Mobile: Kartu Ringkas Tanpa Scroll Horizontal */}
-              <div className="space-y-2 md:hidden">
+              {/* Tampilan Mobile: Baris Padat 1 Baris per Siswa (Tanpa NIS) */}
+              <div className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-zinc-800 dark:border-zinc-800 md:hidden">
                 {filteredStudents.map((st, idx) => {
                   const entry = attendanceMap[st.id];
                   const statusMeta = entry
@@ -913,82 +912,66 @@ export function JournalForm({
                   return (
                     <div
                       key={st.id}
-                      className={`rounded-xl border p-3 transition-colors ${
+                      className={`px-2.5 py-2 transition-colors ${
                         entry
-                          ? "border-amber-300 bg-amber-50/40 dark:border-amber-800 dark:bg-amber-950/20"
-                          : "border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+                          ? "bg-amber-50/50 dark:bg-amber-950/20"
+                          : "bg-white dark:bg-zinc-900"
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
-                            <span className="mr-1.5 text-xs text-slate-400">
-                              {idx + 1}.
-                            </span>
-                            {st.full_name}
-                          </p>
-                          {st.nis && (
-                            <p className="pl-5 text-[11px] text-slate-500 dark:text-zinc-400">
-                              NIS: {st.nis}
-                            </p>
-                          )}
-                        </div>
-                        <span
-                          className={`shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
-                            statusMeta
-                              ? statusMeta.badgeClass
-                              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
-                          }`}
-                        >
-                          {statusMeta ? statusMeta.label : "Hadir"}
-                        </span>
-                      </div>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="min-w-0 flex-1 truncate text-xs font-medium text-slate-900 dark:text-zinc-100">
+                          <span className="mr-1 text-[11px] text-slate-400">
+                            {idx + 1}.
+                          </span>
+                          {st.full_name}
+                        </p>
 
-                      <div
-                        className="mt-2.5 grid grid-cols-5 gap-1.5"
-                        role="group"
-                        aria-label={`Status kehadiran ${st.full_name}`}
-                      >
-                        <button
-                          type="button"
-                          disabled={isLocked}
-                          title="Hadir"
-                          aria-label="Hadir"
-                          aria-pressed={!entry}
-                          onClick={() => setStudentAbsent(st.id, "hadir")}
-                          className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold transition-all active:scale-95 disabled:opacity-60 ${
-                            !entry
-                              ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
-                              : "border-slate-200 bg-white text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                          }`}
+                        <div
+                          className="flex shrink-0 items-center gap-1"
+                          role="group"
+                          aria-label={`Status kehadiran ${st.full_name}`}
                         >
-                          H
-                        </button>
-                        {ATTENDANCE_STATUS_OPTIONS.map((opt) => {
-                          const isSelected = entry?.status === opt.value;
-                          return (
-                            <button
-                              key={opt.value}
-                              type="button"
-                              disabled={isLocked}
-                              title={opt.label}
-                              aria-label={opt.label}
-                              aria-pressed={isSelected}
-                              onClick={() => setStudentAbsent(st.id, opt.value)}
-                              className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold transition-all active:scale-95 disabled:opacity-60 ${
-                                isSelected
-                                  ? opt.activeClass
-                                  : "border-slate-200 bg-white text-slate-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
-                              }`}
-                            >
-                              {opt.shortLabel}
-                            </button>
-                          );
-                        })}
+                          <button
+                            type="button"
+                            disabled={isLocked}
+                            title="Hadir"
+                            aria-label="Hadir"
+                            aria-pressed={!entry}
+                            onClick={() => setStudentAbsent(st.id, "hadir")}
+                            className={`flex h-7 w-7 items-center justify-center rounded-md border text-[11px] font-bold transition-all active:scale-95 disabled:opacity-60 ${
+                              !entry
+                                ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                                : "border-slate-200 bg-white text-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                            }`}
+                          >
+                            H
+                          </button>
+                          {ATTENDANCE_STATUS_OPTIONS.map((opt) => {
+                            const isSelected = entry?.status === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                disabled={isLocked}
+                                title={opt.label}
+                                aria-label={opt.label}
+                                aria-pressed={isSelected}
+                                onClick={() => setStudentAbsent(st.id, opt.value)}
+                                className={`flex h-7 w-7 items-center justify-center rounded-md border text-[11px] font-bold transition-all active:scale-95 disabled:opacity-60 ${
+                                  isSelected
+                                    ? opt.activeClass
+                                    : "border-slate-200 bg-white text-slate-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                                }`}
+                              >
+                                {opt.shortLabel}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
 
                       {entry && (
-                        <div className="mt-2.5">
+                        <div className="mt-1.5">
                           <Input
                             disabled={isLocked}
                             placeholder={
@@ -1000,7 +983,7 @@ export function JournalForm({
                               setStudentNote(st.id, e.target.value)
                             }
                             aria-label={`Keterangan ketidakhadiran ${st.full_name}`}
-                            className="h-10 min-h-[40px] text-xs"
+                            className="h-8 min-h-[32px] text-xs"
                           />
                         </div>
                       )}
@@ -1009,18 +992,18 @@ export function JournalForm({
                 })}
               </div>
 
-              {/* Tampilan Desktop/Tablet: Tabel Penuh */}
+              {/* Tampilan Desktop/Tablet: Tabel Padat Tanpa NIS */}
               <div className="hidden overflow-hidden rounded-xl border border-slate-200 dark:border-zinc-800 md:block">
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left text-xs">
                     <thead>
                       <tr className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-zinc-800 dark:bg-zinc-800/70 dark:text-zinc-400">
-                        <th className="w-10 px-3 py-2.5 text-center">No</th>
-                        <th className="px-3 py-2.5">Nama Siswa</th>
-                        <th className="w-[235px] px-3 py-2.5">
+                        <th className="w-10 px-3 py-2 text-center">No</th>
+                        <th className="px-3 py-2">Nama Siswa</th>
+                        <th className="w-[215px] px-3 py-2">
                           Status (H / A / I / S / D)
                         </th>
-                        <th className="min-w-[200px] px-3 py-2.5">
+                        <th className="min-w-[200px] px-3 py-2">
                           Keterangan Ketidakhadiran
                         </th>
                       </tr>
@@ -1043,20 +1026,15 @@ export function JournalForm({
                                 : "bg-white hover:bg-slate-50/70 dark:bg-zinc-900 dark:hover:bg-zinc-800/40"
                             }
                           >
-                            <td className="px-3 py-2.5 text-center font-medium text-slate-500 dark:text-zinc-400">
+                            <td className="px-3 py-1.5 text-center font-medium text-slate-500 dark:text-zinc-400">
                               {idx + 1}
                             </td>
-                            <td className="px-3 py-2.5">
-                              <p className="text-sm font-medium text-slate-900 dark:text-zinc-100">
+                            <td className="px-3 py-1.5">
+                              <p className="text-sm font-medium leading-tight text-slate-900 dark:text-zinc-100">
                                 {st.full_name}
                               </p>
-                              {st.nis && (
-                                <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                                  NIS: {st.nis}
-                                </p>
-                              )}
                             </td>
-                            <td className="px-3 py-2.5">
+                            <td className="px-3 py-1.5">
                               <div
                                 className="inline-flex items-center gap-1"
                                 role="group"
@@ -1071,7 +1049,7 @@ export function JournalForm({
                                   onClick={() =>
                                     setStudentAbsent(st.id, "hadir")
                                   }
-                                  className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
+                                  className={`flex h-8 w-8 items-center justify-center rounded-md border text-xs font-bold transition-colors disabled:opacity-60 ${
                                     !entry
                                       ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
                                       : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
@@ -1093,7 +1071,7 @@ export function JournalForm({
                                       onClick={() =>
                                         setStudentAbsent(st.id, opt.value)
                                       }
-                                      className={`flex h-9 w-9 items-center justify-center rounded-lg border text-xs font-bold transition-colors disabled:opacity-60 ${
+                                      className={`flex h-8 w-8 items-center justify-center rounded-md border text-xs font-bold transition-colors disabled:opacity-60 ${
                                         isSelected
                                           ? opt.activeClass
                                           : "border-slate-200 bg-white text-slate-500 hover:bg-slate-100 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800"
@@ -1105,7 +1083,7 @@ export function JournalForm({
                                 })}
                               </div>
                             </td>
-                            <td className="px-3 py-2.5">
+                            <td className="px-3 py-1.5">
                               {entry ? (
                                 <Input
                                   disabled={isLocked}
@@ -1118,7 +1096,7 @@ export function JournalForm({
                                     setStudentNote(st.id, e.target.value)
                                   }
                                   aria-label={`Keterangan ketidakhadiran ${st.full_name}`}
-                                  className="h-9 min-h-[36px] text-xs"
+                                  className="h-8 min-h-[32px] text-xs"
                                 />
                               ) : (
                                 <span className="text-xs text-slate-400 dark:text-zinc-500">
