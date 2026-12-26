@@ -7,10 +7,6 @@ import {
 } from "@/components/laporan/laporan-client";
 import type { JournalStatus, School } from "@/types/database";
 
-export const metadata = {
-  title: "Laporan & Ekspor PDF / Excel",
-};
-
 export default async function LaporanPage({
   searchParams,
 }: {

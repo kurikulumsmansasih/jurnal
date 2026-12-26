@@ -23,10 +23,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { OfflineSyncBanner } from "@/components/jurnal/offline-sync-banner";
 
-export const metadata = {
-  title: "Beranda — Jadwal Hari Ini",
-};
-
 interface ScheduleRow {
   id: string;
   day_of_week: number;

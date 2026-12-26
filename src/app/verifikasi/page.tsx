@@ -3,10 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { formatIndonesianMonth } from "@/lib/utils/date";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-export const metadata = {
-  title: "Verifikasi Keaslian Dokumen Jurnal",
-};
-
 interface VerificationRecord {
   ref_code: string;
   period_month: string;

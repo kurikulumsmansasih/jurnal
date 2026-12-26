@@ -3,10 +3,6 @@ import { createClient } from "@/lib/supabase/server";
 import { TpManager } from "@/components/tp/tp-manager";
 import type { Subject } from "@/types/database";
 
-export const metadata = {
-  title: "Bank TP / ATP",
-};
-
 export default async function TpPage() {
   const profile = await requireProfile(["guru", "waka_kurikulum"]);
   const supabase = await createClient();

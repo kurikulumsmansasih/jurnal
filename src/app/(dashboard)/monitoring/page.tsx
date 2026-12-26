@@ -15,10 +15,6 @@ import {
 } from "@/components/monitoring/monitoring-dashboard";
 import type { JournalStatus } from "@/types/database";
 
-export const metadata = {
-  title: "Dashboard Monitoring Pimpinan",
-};
-
 export default async function MonitoringPage() {
   const profile = await requireProfile([
     "waka_kurikulum",

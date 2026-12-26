@@ -14,10 +14,6 @@ import type {
 } from "@/types/database";
 import type { OfflineAttendanceEntry } from "@/lib/utils/offline-drafts";
 
-export const metadata = {
-  title: "Isi Jurnal Cepat",
-};
-
 export default async function IsiJurnalPage({
   searchParams,
 }: {

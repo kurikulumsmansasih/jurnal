@@ -11,10 +11,6 @@ import {
   type PiketSubstitutionItem,
 } from "@/components/piket/piket-client";
 
-export const metadata = {
-  title: "Guru Piket & Inval",
-};
-
 export default async function PiketPage() {
   const profile = await requireProfile([
     "guru_piket",

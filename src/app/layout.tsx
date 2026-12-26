@@ -15,14 +15,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Jurnal",
+  title: "JURNAL",
   description:
     "Sistem Jurnal Mengajar Elektronik & Aktivitas Kelas untuk SMA Negeri 1 Sumberasih, Kabupaten Probolinggo.",
   applicationName: "Jurnal",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Jurnal",
+    title: "JURNAL",
   },
   icons: {
     icon: "/icons/logo_jurnal.webp",

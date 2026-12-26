@@ -9,10 +9,6 @@ import type {
   Subject,
 } from "@/types/database";
 
-export const metadata = {
-  title: "Panel Admin & Master Data",
-};
-
 export default async function AdminPage() {
   const currentProfile = await requireProfile(["admin"]);
   const supabase = await createClient();

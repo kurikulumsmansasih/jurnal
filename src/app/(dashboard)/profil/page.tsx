@@ -1,10 +1,6 @@
 import { requireProfile } from "@/lib/auth/session";
 import { ProfileForm } from "@/components/profil/profile-form";
 
-export const metadata = {
-  title: "Profil & Tanda Tangan Digital",
-};
-
 export default async function ProfilPage() {
   const profile = await requireProfile();
 

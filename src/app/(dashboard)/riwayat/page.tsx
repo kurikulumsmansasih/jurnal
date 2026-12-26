@@ -6,10 +6,6 @@ import {
   type ParallelScheduleOption,
 } from "@/components/jurnal/history-client";
 
-export const metadata = {
-  title: "Riwayat & Rekap Mengajar",
-};
-
 export default async function RiwayatPage() {
   const profile = await requireProfile(["guru", "waka_kurikulum"]);
   const supabase = await createClient();

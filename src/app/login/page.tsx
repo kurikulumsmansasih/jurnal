@@ -1,10 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { LoginForm } from "@/components/auth/login-form";
 
-export const metadata = {
-  title: "Masuk — JURNAL GURU",
-};
-
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage() {
