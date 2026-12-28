@@ -1,6 +1,10 @@
 import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { AdminPanel } from "@/components/admin/admin-panel";
+import {
+  PiketScheduleManager,
+  type PiketScheduleRow,
+} from "@/components/admin/piket-schedule-manager";
 import type {
   AcademicYear,
   Profile,
@@ -44,6 +48,7 @@ export default async function AdminPage() {
     { data: profiles },
     { data: schedulesRaw },
     { data: students },
+    { data: piketSchedulesRaw },
   ] = await Promise.all([
     supabase
       .from("schools")
@@ -79,9 +84,21 @@ export default async function AdminPage() {
       .order("lesson_hour_start")
       .limit(1000),
     studentsQuery,
+    activeYear
+      ? supabase
+          .from("piket_schedules")
+          .select(
+            "id, academic_year_id, day_of_week, teacher_id, is_active, profiles:teacher_id(id, full_name)"
+          )
+          .eq("academic_year_id", activeYear.id)
+          .order("day_of_week")
+      : Promise.resolve({ data: [] }),
   ]);
 
   const schedules = (schedulesRaw ?? []) as never[];
+  const piketTeachers = ((profiles ?? []) as Profile[])
+    .filter((p) => p.is_active)
+    .map((p) => ({ id: p.id, full_name: p.full_name }));
 
   return (
     <div className="space-y-5">
@@ -103,6 +120,11 @@ export default async function AdminPage() {
         schedules={schedules}
         schedulesCount={schedules.length}
         students={(students ?? []) as never[]}
+      />
+      <PiketScheduleManager
+        academicYearId={activeYear?.id ?? null}
+        teachers={piketTeachers}
+        initialSchedules={(piketSchedulesRaw ?? []) as unknown as PiketScheduleRow[]}
       />
     </div>
   );
