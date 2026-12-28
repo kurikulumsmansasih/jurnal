@@ -13,6 +13,7 @@ import {
 
 export default async function PiketPage() {
   const profile = await requireProfile([
+    "guru",
     "guru_piket",
     "waka_kurikulum",
     "kepala_sekolah",

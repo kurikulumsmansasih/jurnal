@@ -104,7 +104,7 @@ const NAV_ITEMS: NavItem[] = [
     shortLabel: "Piket",
     category: "Monitoring",
     icon: UserCheck,
-    roles: ["guru_piket", "waka_kurikulum", "admin"],
+    roles: ["guru", "guru_piket", "waka_kurikulum", "kepala_sekolah", "admin"],
   },
   {
     href: "/admin",
