@@ -120,8 +120,8 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/admin?tab=akademik",
-    label: "Kelas, Mapel & Siswa",
-    shortLabel: "Akademik",
+    label: "Kelas & Mapel",
+    shortLabel: "Kls/Mapel",
     category: "Data Master",
     icon: School,
     roles: ["admin"],
@@ -144,8 +144,8 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     href: "/admin?tab=akun",
-    label: "Akun & Role",
-    shortLabel: "Akun",
+    label: "Akun, Role & Siswa",
+    shortLabel: "Akun/Siswa",
     category: "Data Master",
     icon: ShieldCheck,
     roles: ["admin"],

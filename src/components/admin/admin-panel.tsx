@@ -200,6 +200,26 @@ export function AdminPanel({
     useState<AdminStudentItem | null>(null);
   const [deletingStudent, setDeletingStudent] = useState(false);
 
+  // Tambah Siswa Manual
+  const [newStudentForm, setNewStudentForm] = useState({
+    full_name: "",
+    nis: "",
+    nisn: "",
+    gender: "L" as "L" | "P",
+    class_id: sortedClasses[0]?.id ?? classes[0]?.id ?? "",
+  });
+  const [addingStudent, setAddingStudent] = useState(false);
+
+  // Tambah Akun / Guru Manual
+  const [newUserForm, setNewUserForm] = useState({
+    full_name: "",
+    identifier: "",
+    nip_nuptk: "",
+    role: "guru" as UserRole,
+    password: "",
+  });
+  const [addingUser, setAddingUser] = useState(false);
+
   // Edit & Hapus Guru / Pengguna
   const [editUserTarget, setEditUserTarget] = useState<Profile | null>(null);
   const [editUserForm, setEditUserForm] = useState({
@@ -1183,6 +1203,118 @@ export function AdminPanel({
     XLSX.writeFile(wb, "template-import-pengguna.xlsx");
   };
 
+  const handleAddStudentManual = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetClassId =
+      newStudentForm.class_id || sortedClasses[0]?.id || classes[0]?.id;
+    if (!newStudentForm.full_name.trim() || !targetClassId) {
+      toast({
+        type: "error",
+        title: "Nama siswa dan kelas wajib diisi",
+      });
+      return;
+    }
+    setAddingStudent(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("students").insert({
+        class_id: targetClassId,
+        full_name: newStudentForm.full_name.trim(),
+        nis: newStudentForm.nis.trim() || null,
+        nisn: newStudentForm.nisn.trim() || null,
+        gender: newStudentForm.gender,
+        is_active: true,
+      });
+      if (error) throw error;
+      toast({
+        type: "success",
+        title: "Siswa berhasil ditambahkan",
+        description: newStudentForm.full_name.trim(),
+      });
+      setNewStudentForm((prev) => ({
+        ...prev,
+        full_name: "",
+        nis: "",
+        nisn: "",
+      }));
+      router.refresh();
+    } catch {
+      toast({
+        type: "error",
+        title: "Gagal menambah siswa",
+        description: "Periksa data atau coba lagi.",
+      });
+    } finally {
+      setAddingStudent(false);
+    }
+  };
+
+  const handleAddUserManual = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const password = newUserForm.password.trim();
+    if (
+      !newUserForm.full_name.trim() ||
+      !newUserForm.identifier.trim() ||
+      password.length < 6
+    ) {
+      toast({
+        type: "error",
+        title: "Lengkapi data akun",
+        description: "Nama, email/username, dan password minimal 6 karakter.",
+      });
+      return;
+    }
+    setAddingUser(true);
+    try {
+      const res = await fetch("/api/admin/import-users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          users: [
+            {
+              full_name: newUserForm.full_name.trim(),
+              identifier: newUserForm.identifier.trim(),
+              nip_nuptk: newUserForm.nip_nuptk.trim() || null,
+              role: newUserForm.role,
+              password,
+            },
+          ],
+        }),
+      });
+      const json = (await res.json()) as {
+        created?: number;
+        errors?: string[];
+        error?: string;
+      };
+      if (!res.ok || (json.created ?? 0) === 0) {
+        toast({
+          type: "error",
+          title: "Gagal menambah akun",
+          description:
+            json.errors?.[0] ?? json.error ?? "Periksa email/username.",
+        });
+        return;
+      }
+      toast({
+        type: "success",
+        title: "Akun berhasil ditambahkan",
+        description: `${newUserForm.full_name.trim()} (${newUserForm.role})`,
+      });
+      setNewUserForm({
+        full_name: "",
+        identifier: "",
+        nip_nuptk: "",
+        role: "guru",
+        password: "",
+      });
+      router.refresh();
+    } catch {
+      toast({ type: "error", title: "Gagal menghubungi server" });
+    } finally {
+      setAddingUser(false);
+    }
+  };
+
   const handleImportUsers = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -1283,9 +1415,9 @@ export function AdminPanel({
 
   const tabs: { id: AdminTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "sekolah", label: "Sekolah & Periode", icon: Building2 },
-    { id: "akademik", label: "Kelas, Mapel & Siswa", icon: GraduationCap },
+    { id: "akademik", label: "Kelas & Mapel", icon: GraduationCap },
     { id: "jadwal", label: "Jadwal Pelajaran", icon: CalendarCog },
-    { id: "akun", label: "Akun & Role", icon: Users },
+    { id: "akun", label: "Akun, Role & Siswa", icon: Users },
   ];
 
   return (
@@ -1738,13 +1870,18 @@ export function AdminPanel({
               </div>
             </CardContent>
           </Card>
+        </div>
+      )}
 
+      {/* DATA SISWA (dipindah ke tab Akun, Role & Siswa) */}
+      {tab === "akun" && (
+        <div className="space-y-4">
           <Card>
             <CardHeader className="flex flex-col gap-3 pb-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <CardTitle>Data Siswa ({studentsCount} Siswa Aktif)</CardTitle>
                 <CardDescription>
-                  Filter per kelas atau cari berdasarkan nama, NIS, atau NISN.
+                  Tambah manual, import massal, filter per kelas, atau cari berdasarkan nama, NIS, atau NISN.
                 </CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -1786,6 +1923,77 @@ export function AdminPanel({
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
+              <form
+                onSubmit={handleAddStudentManual}
+                className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 dark:border-zinc-800 dark:bg-zinc-900/50 sm:grid-cols-6"
+              >
+                <Input
+                  required
+                  placeholder="Nama Lengkap Siswa"
+                  value={newStudentForm.full_name}
+                  onChange={(e) =>
+                    setNewStudentForm((prev) => ({
+                      ...prev,
+                      full_name: e.target.value,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs sm:col-span-2"
+                />
+                <Select
+                  value={
+                    newStudentForm.class_id ||
+                    sortedClasses[0]?.id ||
+                    classes[0]?.id ||
+                    ""
+                  }
+                  onChange={(e) =>
+                    setNewStudentForm((prev) => ({
+                      ...prev,
+                      class_id: e.target.value,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs"
+                >
+                  {sortedClasses.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  value={newStudentForm.gender}
+                  onChange={(e) =>
+                    setNewStudentForm((prev) => ({
+                      ...prev,
+                      gender: e.target.value as "L" | "P",
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs"
+                >
+                  <option value="L">L</option>
+                  <option value="P">P</option>
+                </Select>
+                <Input
+                  placeholder="NIS / NISN (opsional)"
+                  value={newStudentForm.nis}
+                  onChange={(e) =>
+                    setNewStudentForm((prev) => ({
+                      ...prev,
+                      nis: e.target.value,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={addingStudent}
+                  className="h-9 min-h-[36px]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>{addingStudent ? "Menyimpan..." : "Tambah Siswa"}</span>
+                </Button>
+              </form>
               <div className="grid gap-2 sm:grid-cols-2">
                 <Select
                   value={studentClassFilter}
@@ -2233,6 +2441,98 @@ export function AdminPanel({
         <div className="space-y-4">
           <Card>
             <CardContent className="space-y-2.5 p-4">
+              <div>
+                <p className="text-sm font-semibold">
+                  Tambah Akun Guru / Pengguna Manual
+                </p>
+                <p className="text-xs text-slate-500">
+                  Tambahkan satu akun baru tanpa perlu import Excel (password minimal 6 karakter).
+                </p>
+              </div>
+              <form
+                onSubmit={handleAddUserManual}
+                className="grid gap-2 sm:grid-cols-6"
+              >
+                <Input
+                  required
+                  placeholder="Nama Lengkap & Gelar"
+                  value={newUserForm.full_name}
+                  onChange={(e) =>
+                    setNewUserForm((prev) => ({
+                      ...prev,
+                      full_name: e.target.value,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs sm:col-span-2"
+                />
+                <Input
+                  required
+                  placeholder="Email atau Username"
+                  value={newUserForm.identifier}
+                  onChange={(e) =>
+                    setNewUserForm((prev) => ({
+                      ...prev,
+                      identifier: e.target.value,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs"
+                />
+                <Input
+                  placeholder="NIP/NUPTK (opsional)"
+                  value={newUserForm.nip_nuptk}
+                  onChange={(e) =>
+                    setNewUserForm((prev) => ({
+                      ...prev,
+                      nip_nuptk: e.target.value,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs"
+                />
+                <Select
+                  value={newUserForm.role}
+                  onChange={(e) =>
+                    setNewUserForm((prev) => ({
+                      ...prev,
+                      role: e.target.value as UserRole,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs"
+                >
+                  <option value="guru">Guru</option>
+                  <option value="guru_piket">Guru Piket</option>
+                  <option value="waka_kurikulum">Waka Kurikulum</option>
+                  <option value="kepala_sekolah">Kepala Sekolah</option>
+                  <option value="admin">Admin</option>
+                </Select>
+                <Input
+                  required
+                  type="password"
+                  placeholder="Password (min. 6)"
+                  value={newUserForm.password}
+                  onChange={(e) =>
+                    setNewUserForm((prev) => ({
+                      ...prev,
+                      password: e.target.value,
+                    }))
+                  }
+                  className="h-9 min-h-[36px] text-xs"
+                />
+                <div className="sm:col-span-6 flex justify-end">
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={addingUser}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>{addingUser ? "Menyimpan..." : "Tambah Akun"}</span>
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="space-y-2.5 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <p className="text-sm font-semibold">
@@ -2242,8 +2542,8 @@ export function AdminPanel({
                     Password default dipakai jika kolom <code>password</code> di Excel kosong.
                   </p>
                 </div>
-                {/* Tab bar hanya tampil di mobile; di desktop sudah dipecah ke sidebar */}
-      <div className="flex flex-wrap gap-2 md:hidden">
+                {/* Tombol Import Pengguna */}
+                <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
                     variant="outline"

@@ -26,8 +26,8 @@ const SECTION_TITLES: Record<string, { title: string; desc: string }> = {
     desc: "Kelola identitas sekolah, kepala sekolah, dan tahun ajaran aktif.",
   },
   akademik: {
-    title: "Kelas, Mapel & Siswa",
-    desc: "Kelola data kelas, QR presensi kelas, mata pelajaran, dan daftar siswa.",
+    title: "Kelas & Mapel",
+    desc: "Kelola data kelas, QR presensi kelas, dan mata pelajaran.",
   },
   jadwal: {
     title: "Jadwal Pelajaran Guru Mapel",
@@ -38,8 +38,8 @@ const SECTION_TITLES: Record<string, { title: string; desc: string }> = {
     desc: "Atur guru yang aktif piket per semester berdasarkan hari.",
   },
   akun: {
-    title: "Akun & Role Pengguna",
-    desc: "Kelola akun guru, role, dan mata pelajaran yang diampu.",
+    title: "Akun, Role & Data Siswa",
+    desc: "Kelola akun guru/pengguna, role, tambah manual, serta data siswa.",
   },
 };
 
