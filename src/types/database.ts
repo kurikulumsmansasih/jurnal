@@ -192,3 +192,12 @@ export interface JournalFeedback {
   signature_url: string | null;
   created_at: string;
 }
+
+export interface PiketSchedule {
+  id: string;
+  academic_year_id: string;
+  day_of_week: number;
+  teacher_id: string;
+  is_active: boolean;
+  created_at: string;
+}
