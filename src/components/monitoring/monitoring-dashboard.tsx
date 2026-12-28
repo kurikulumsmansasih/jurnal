@@ -19,7 +19,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { formatIndonesianDate } from "@/lib/utils/date";
 import { JOURNAL_STATUS_LABELS } from "@/lib/constants/curriculum";
-import type { JournalStatus, UserRole } from "@/types/database";
+import type { JournalStatus, QrStatus, UserRole } from "@/types/database";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -80,6 +80,9 @@ export interface MonitoringJournalItem {
   material_summary: string;
   status: JournalStatus;
   is_locked: boolean;
+  qr_verified?: boolean;
+  qr_status?: QrStatus;
+  qr_override_reason?: string | null;
 }
 
 export function MonitoringDashboard({
@@ -106,8 +109,16 @@ export function MonitoringDashboard({
   const router = useRouter();
   const { toast } = useToast();
   const [liveConnected, setLiveConnected] = useState(false);
+  const [qrFilter, setQrFilter] = useState<"all" | QrStatus>("all");
   const canDeleteJournal =
     userRole === "admin" || userRole === "kepala_sekolah";
+
+  const filteredJournals =
+    qrFilter === "all"
+      ? recentJournals
+      : recentJournals.filter(
+          (j) => (j.qr_status ?? "tanpa_qr") === qrFilter
+        );
 
   // Hapus jurnal (admin / kepala sekolah)
   const [deleteTarget, setDeleteTarget] =
@@ -516,18 +527,36 @@ export function MonitoringDashboard({
 
       {/* Jurnal Terbaru untuk Umpan Balik Ringan & Validasi */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <span>Validasi & Umpan Balik Ringan</span>
-          </CardTitle>
-          <CardDescription>
-            Berikan apresiasi atau catatan pembinaan singkat, lalu validasi sesi.
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              <span>Validasi & Umpan Balik Ringan</span>
+            </CardTitle>
+            <CardDescription>
+              Berikan apresiasi atau catatan pembinaan singkat, lalu validasi sesi.
+            </CardDescription>
+          </div>
+          <select
+            aria-label="Filter status QR Code"
+            value={qrFilter}
+            onChange={(e) => setQrFilter(e.target.value as "all" | QrStatus)}
+            className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+          >
+            <option value="all">Semua Status QR</option>
+            <option value="valid">Valid QR</option>
+            <option value="tanpa_qr">Tanpa QR</option>
+            <option value="mismatch">QR Tidak Sesuai</option>
+          </select>
         </CardHeader>
         <CardContent>
           <div className="space-y-2.5">
-            {recentJournals.map((j) => (
+            {filteredJournals.length === 0 ? (
+              <p className="py-4 text-center text-xs text-slate-500">
+                Tidak ada jurnal dengan filter status QR ini.
+              </p>
+            ) : (
+              filteredJournals.map((j) => (
               <div
                 key={j.id}
                 className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 p-3.5 dark:border-zinc-800 sm:flex-row sm:items-center"
@@ -548,6 +577,19 @@ export function MonitoringDashboard({
                     >
                       {JOURNAL_STATUS_LABELS[j.status]}
                     </Badge>
+                    {j.qr_status === "valid" ? (
+                      <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        Valid QR
+                      </span>
+                    ) : j.qr_status === "mismatch" ? (
+                      <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                        QR Tidak Sesuai
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                        Tanpa QR
+                      </span>
+                    )}
                     {j.is_locked && <Badge variant="secondary">Terkunci</Badge>}
                   </div>
                   <p className="text-sm font-semibold">
@@ -610,7 +652,8 @@ export function MonitoringDashboard({
                   )}
                 </div>
               </div>
-            ))}
+            ))
+            )}
           </div>
         </CardContent>
       </Card>
@@ -718,6 +761,32 @@ export function MonitoringDashboard({
                   <p className="mt-0.5 text-slate-600 dark:text-zinc-400">
                     {detailData.reflection_note || "-"}
                   </p>
+                </div>
+
+                <div>
+                  <p className="font-semibold text-slate-700 dark:text-zinc-300">
+                    Status Validasi QR Kelas
+                  </p>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    {detailTarget.qr_status === "valid" ? (
+                      <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        Valid QR
+                      </span>
+                    ) : detailTarget.qr_status === "mismatch" ? (
+                      <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                        QR Tidak Sesuai
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                        Tanpa QR
+                      </span>
+                    )}
+                    {detailTarget.qr_override_reason && (
+                      <span className="text-slate-600 dark:text-zinc-400">
+                        Alasan: {detailTarget.qr_override_reason}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 {detailData.photo_urls.length > 0 && (

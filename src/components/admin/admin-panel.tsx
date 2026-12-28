@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import {
   Building2,
@@ -10,12 +11,19 @@ import {
   GraduationCap,
   Pencil,
   Plus,
+  QrCode,
+  RefreshCw,
   Save,
   Sparkles,
   Trash2,
   Upload,
   Users,
 } from "lucide-react";
+
+const ClassQrModal = dynamic(
+  () => import("./class-qr-modal").then((mod) => mod.ClassQrModal),
+  { ssr: false }
+);
 import { createClient } from "@/lib/supabase/client";
 import { compressImageToWebP } from "@/lib/utils/image-compress";
 import {
@@ -149,6 +157,13 @@ export function AdminPanel({
   // Tambah Kelas & Mapel cepat
   const [newClassName, setNewClassName] = useState("");
   const [newClassGrade, setNewClassGrade] = useState("X");
+  const [qrModalClass, setQrModalClass] = useState<SchoolClass | null>(null);
+  const [resettingQrClassId, setResettingQrClassId] = useState<string | null>(
+    null
+  );
+  const [classQrOverrides, setClassQrOverrides] = useState<
+    Record<string, { qr_token: string; qr_updated_at: string }>
+  >({});
   const [newSubCode, setNewSubCode] = useState("");
   const [newSubName, setNewSubName] = useState("");
   const [newSubGroup, setNewSubGroup] = useState("Wajib");
@@ -1480,13 +1495,108 @@ export function AdminPanel({
                   <Plus className="h-4 w-4" />
                 </Button>
               </form>
-              <div className="flex flex-wrap gap-1.5">
-                {sortedClasses.map((c) => (
-                  <Badge key={c.id} variant="secondary">
-                    {c.name}
-                  </Badge>
-                ))}
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {sortedClasses.map((c) => {
+                  const qrOverride = classQrOverrides[c.id];
+                  const effectiveClass: SchoolClass = qrOverride
+                    ? { ...c, ...qrOverride }
+                    : c;
+                  const hasToken = Boolean(effectiveClass.qr_token);
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/60 px-2.5 py-2 dark:border-zinc-800 dark:bg-zinc-900/50"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                          {c.name}
+                        </p>
+                        <p className="text-[10px] text-slate-500">
+                          {hasToken ? "QR aktif" : "Belum ada QR"}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setQrModalClass(effectiveClass)}
+                          className="inline-flex h-7 items-center gap-1 rounded-md border border-[#b9d9f3] bg-[#eff6fc] px-2 text-[11px] font-medium text-[#1a4f7d] hover:bg-[#e0effb] dark:border-[#297bbf]/40 dark:bg-[#297bbf]/20 dark:text-[#93c5fd]"
+                          title={`Lihat / Cetak QR ${c.name}`}
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          <span>QR</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={resettingQrClassId === c.id}
+                          onClick={async () => {
+                            setResettingQrClassId(c.id);
+                            try {
+                              const { generateQrToken } = await import(
+                                "./class-qr-modal"
+                              );
+                              const nextToken = generateQrToken();
+                              const nowIso = new Date().toISOString();
+                              const supabase = createClient();
+                              const { error } = await supabase
+                                .from("classes")
+                                .update({
+                                  qr_token: nextToken,
+                                  qr_updated_at: nowIso,
+                                })
+                                .eq("id", c.id);
+                              if (error) throw error;
+                              setClassQrOverrides((prev) => ({
+                                ...prev,
+                                [c.id]: {
+                                  qr_token: nextToken,
+                                  qr_updated_at: nowIso,
+                                },
+                              }));
+                              toast({
+                                type: "success",
+                                title: `Token QR ${c.name} di-reset`,
+                                description: "Cetak ulang stiker QR baru kelas ini.",
+                              });
+                            } catch {
+                              toast({
+                                type: "error",
+                                title: "Gagal reset token QR",
+                                description:
+                                  "Pastikan migrasi add_class_qr_validation.sql sudah dijalankan.",
+                              });
+                            } finally {
+                              setResettingQrClassId(null);
+                            }
+                          }}
+                          className="flex h-7 w-7 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+                          title={`Reset Token QR ${c.name}`}
+                          aria-label={`Reset Token QR ${c.name}`}
+                        >
+                          <RefreshCw
+                            className={`h-3 w-3 ${
+                              resettingQrClassId === c.id ? "animate-spin" : ""
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
+              {qrModalClass && (
+                <ClassQrModal
+                  schoolClass={qrModalClass}
+                  schoolName={schoolName}
+                  schoolLogoUrl={logoUrl || null}
+                  onClose={() => setQrModalClass(null)}
+                  onTokenUpdated={(classId, qr_token, qr_updated_at) => {
+                    setClassQrOverrides((prev) => ({
+                      ...prev,
+                      [classId]: { qr_token, qr_updated_at },
+                    }));
+                  }}
+                />
+              )}
             </CardContent>
           </Card>
 

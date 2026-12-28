@@ -35,6 +35,7 @@ import type {
   Journal,
   LearningObjective,
   OutcomeStatus,
+  QrStatus,
   Student,
 } from "@/types/database";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,12 @@ interface JournalFormProps {
   existingAttendance: OfflineAttendanceEntry[];
   carryOverNote: string | null;
   prefillFromCopy?: Partial<Journal> | null;
+  qrContext?: {
+    qr_verified: boolean;
+    qr_status: QrStatus;
+    qr_override_reason: string | null;
+  };
+  onRescanQr?: () => void;
 }
 
 interface PhotoPreviewMeta {
@@ -98,6 +105,8 @@ export function JournalForm({
   existingAttendance,
   carryOverNote,
   prefillFromCopy,
+  qrContext,
+  onRescanQr,
 }: JournalFormProps) {
   const router = useRouter();
   const { toast } = useToast();
@@ -494,6 +503,10 @@ export function JournalForm({
         reflection_note: reflectionNote.trim(),
         photo_urls: photos.map((p) => p.url).filter(Boolean),
         status: targetStatus,
+        qr_verified: qrContext?.qr_verified ?? existingJournal?.qr_verified ?? false,
+        qr_status: qrContext?.qr_status ?? existingJournal?.qr_status ?? "tanpa_qr",
+        qr_override_reason:
+          qrContext?.qr_override_reason ?? existingJournal?.qr_override_reason ?? null,
       };
 
       let journalId = existingJournal?.id;
@@ -580,6 +593,41 @@ export function JournalForm({
           </Badge>
         )}
       </div>
+
+      {/* Status Validasi QR Code Kelas */}
+      {qrContext && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-center gap-2">
+            {qrContext.qr_status === "valid" ? (
+              <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                Valid QR
+              </span>
+            ) : qrContext.qr_status === "mismatch" ? (
+              <span className="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 font-semibold text-rose-700 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-300">
+                QR Tidak Sesuai
+              </span>
+            ) : (
+              <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                Tanpa QR
+              </span>
+            )}
+            {qrContext.qr_override_reason && (
+              <span className="text-slate-600 dark:text-zinc-400">
+                Alasan: {qrContext.qr_override_reason}
+              </span>
+            )}
+          </div>
+          {onRescanQr && !isLocked && (
+            <button
+              type="button"
+              onClick={onRescanQr}
+              className="text-xs font-medium text-[#297bbf] hover:underline dark:text-[#60a5fa]"
+            >
+              Pindai Ulang QR
+            </button>
+          )}
+        </div>
+      )}
 
       {isLocked && (
         <div className="flex items-center gap-2.5 rounded-xl border border-slate-300 bg-slate-100 p-3.5 text-sm text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">

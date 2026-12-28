@@ -16,7 +16,9 @@ export default async function AdminPage() {
 
   const classesQuery = supabase
     .from("classes")
-    .select("id, academic_year_id, name, grade_level, homeroom_teacher_id")
+    .select(
+      "id, academic_year_id, name, grade_level, homeroom_teacher_id, qr_token, qr_updated_at"
+    )
     .order("name");
   if (activeYear) {
     classesQuery.eq("academic_year_id", activeYear.id);

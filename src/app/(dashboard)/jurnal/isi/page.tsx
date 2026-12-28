@@ -3,8 +3,7 @@ import { requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getTodayWibDate } from "@/lib/utils/date";
 import { sortSubjectsByRaporOrder } from "@/lib/constants/curriculum";
-import { JournalForm } from "@/components/jurnal/journal-form";
-import { ManualSessionPicker } from "@/components/jurnal/manual-session-picker";
+import { JournalQrGate } from "@/components/jurnal/journal-qr-gate";
 import type {
   Journal,
   LearningObjective,
@@ -136,7 +135,7 @@ export default async function IsiJurnalPage({
   const existingJournalQuery = supabase
     .from("journals")
     .select(
-      "id, schedule_id, substitution_id, academic_year_id, date, meeting_number, teacher_id, class_id, subject_id, tp_ids, learning_principles, learning_phases, material_summary, activity_summary, outcome_status, next_meeting_note, obstacle_tags, reflection_note, photo_urls, status, is_locked, created_at, updated_at"
+      "id, schedule_id, substitution_id, academic_year_id, date, meeting_number, teacher_id, class_id, subject_id, tp_ids, learning_principles, learning_phases, material_summary, activity_summary, outcome_status, next_meeting_note, obstacle_tags, reflection_note, photo_urls, status, is_locked, qr_verified, qr_verified_at, qr_status, qr_override_reason, created_at, updated_at"
     )
     .eq("date", date)
     .eq("teacher_id", profile.id);
@@ -225,17 +224,7 @@ export default async function IsiJurnalPage({
         </p>
       </div>
 
-      {!scheduleId && (
-        <ManualSessionPicker
-          date={date}
-          classId={classId}
-          subjectId={subjectId}
-          classes={allClasses}
-          subjects={orderedSubjects}
-        />
-      )}
-
-      <JournalForm
+      <JournalQrGate
         key={`${date}_${scheduleId ?? "manual"}_${classId}_${subjectId}`}
         teacherId={profile.id}
         teacherName={profile.full_name || profile.email}
@@ -255,6 +244,9 @@ export default async function IsiJurnalPage({
         existingAttendance={existingAttendance}
         carryOverNote={carryOverNote}
         prefillFromCopy={(copySource as Partial<Journal> | null) ?? null}
+        showManualPicker={!scheduleId}
+        allClasses={allClasses}
+        orderedSubjects={orderedSubjects}
       />
     </div>
   );

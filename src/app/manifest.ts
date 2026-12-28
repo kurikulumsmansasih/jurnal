@@ -2,11 +2,12 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "JURNAL — SMA Negeri 1 Sumberasih",
+    name: "JURNAL",
     short_name: "JURNAL SMANSASIH",
     description:
       "Sistem Jurnal Mengajar Elektronik & Aktivitas Kelas SMA Negeri 1 Sumberasih",
     start_url: "/",
+    scope: "/",
     display: "standalone",
     orientation: "any",
     background_color: "#f8fafc",

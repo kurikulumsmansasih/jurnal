@@ -13,7 +13,7 @@ import {
   type ObstaclePattern,
   type UnfilledSessionItem,
 } from "@/components/monitoring/monitoring-dashboard";
-import type { JournalStatus } from "@/types/database";
+import type { JournalStatus, QrStatus } from "@/types/database";
 
 export default async function MonitoringPage() {
   const profile = await requireProfile([
@@ -64,7 +64,7 @@ export default async function MonitoringPage() {
     supabase
       .from("journals")
       .select(
-        "id, date, teacher_id, material_summary, status, is_locked, profiles:teacher_id(full_name), classes(name), subjects(name)"
+        "id, date, teacher_id, material_summary, status, is_locked, qr_verified, qr_status, qr_override_reason, profiles:teacher_id(full_name), classes(name), subjects(name)"
       )
       .order("date", { ascending: false })
       .limit(20),
@@ -103,6 +103,12 @@ export default async function MonitoringPage() {
       material_summary: j.material_summary,
       status: j.status as JournalStatus,
       is_locked: j.is_locked,
+      qr_verified: (j as { qr_verified?: boolean }).qr_verified ?? false,
+      qr_status: ((j as { qr_status?: QrStatus }).qr_status ??
+        "tanpa_qr") as QrStatus,
+      qr_override_reason:
+        (j as { qr_override_reason?: string | null }).qr_override_reason ??
+        null,
     })
   );
 

@@ -12,6 +12,7 @@ export type OutcomeStatus = "tercapai" | "sebagian" | "perlu_penguatan";
 export type JournalStatus = "draft" | "submitted" | "validated";
 export type AttendanceStatus = "sakit" | "izin" | "alpa" | "dispensasi";
 export type SubstitutionStatus = "pending" | "assigned" | "completed" | "cancelled";
+export type QrStatus = "valid" | "mismatch" | "tanpa_qr";
 
 export interface School {
   id: string;
@@ -78,6 +79,8 @@ export interface SchoolClass {
   name: string;
   grade_level: string;
   homeroom_teacher_id: string | null;
+  qr_token?: string | null;
+  qr_updated_at?: string | null;
 }
 
 export interface Subject {
@@ -160,6 +163,10 @@ export interface Journal {
   photo_urls: string[];
   status: JournalStatus;
   is_locked: boolean;
+  qr_verified?: boolean;
+  qr_verified_at?: string | null;
+  qr_status?: QrStatus;
+  qr_override_reason?: string | null;
   created_at: string;
   updated_at: string;
 }

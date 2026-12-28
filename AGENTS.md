@@ -1,17 +1,15 @@
-<!-- BEGIN:nextjs-agent-rules -->
+# AGENTS.md — JURNAL
 
-## This is NOT the Next.js you know
+- **Proyek:** `jurnal-app` — Aplikasi jurnal mengajar, absensi siswa, & administrasi kurikulum.
+- **Stack:** Next.js 16.5.3 (App Router, `src/`), React 19, TypeScript 5, Tailwind CSS 4, Supabase (`@supabase/ssr`, `@supabase/supabase-js`), RHF + Zod, Recharts, `@react-pdf/renderer`, `xlsx`, `qrcode`, Lucide.
+- **Struktur:** `src/` (app & komponen), `supabase/` (skema/migrasi), `public/` (aset), `vercel.json` (deploy).
+- **Skrip:** `npm run dev`, `npm run build`, `npm run lint`, `npm run typecheck`.
+- **Aturan teknis:** Cek `node_modules/next/dist/docs/` untuk API Next.js 16; pakai Bahasa Indonesia untuk UI/commit; jaga hemat kuota Vercel/Supabase free tier (minimalkan query, payload kecil, hindari aset besar di repo).
+- **Gaya desain:** Responsif mobile & desktop, padat/ringkas (daftar absensi tanpa NIS, tombol kirim statis di mobile, kolom materi & refleksi luas), title halaman seragam `JURNAL`.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
+## Status Terakhir
+- (2026-12-28) Membuat/memperbarui `AGENTS.md` ringkas (15 baris) untuk konteks proyek.
+- `7be296d` Hapus aset logo dan template import di root.
+- `ae1a813` Ubah title semua halaman menjadi `JURNAL`.
+- `558f902` Buat tombol kirim jurnal statis di mobile & perluas kolom materi/refleksi.
+- `adafaa2` Hapus NIS & padatkan daftar absensi siswa untuk mobile/desktop.
