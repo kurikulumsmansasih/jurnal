@@ -71,6 +71,8 @@ interface JournalQrGateProps {
   existingAttendance: OfflineAttendanceEntry[];
   carryOverNote: string | null;
   prefillFromCopy?: Partial<Journal> | null;
+  isOutsideSchedule: boolean;
+  outsideScheduleHint: string | null;
   showManualPicker: boolean;
   allClasses: SchoolClass[];
   orderedSubjects: Subject[];
@@ -183,6 +185,8 @@ export function JournalQrGate(props: JournalQrGateProps) {
         existingAttendance={props.existingAttendance}
         carryOverNote={props.carryOverNote}
         prefillFromCopy={props.prefillFromCopy}
+        isOutsideSchedule={props.isOutsideSchedule}
+        outsideScheduleHint={props.outsideScheduleHint}
         qrContext={qrResult}
         onRescanQr={
           props.existingJournal

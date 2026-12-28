@@ -64,7 +64,7 @@ export default async function MonitoringPage() {
     supabase
       .from("journals")
       .select(
-        "id, date, teacher_id, material_summary, status, is_locked, qr_verified, qr_status, qr_override_reason, profiles:teacher_id(full_name), classes(name), subjects(name)"
+        "id, date, teacher_id, material_summary, status, is_locked, qr_verified, qr_status, qr_override_reason, is_outside_schedule, outside_schedule_reason, profiles:teacher_id(full_name), classes(name), subjects(name)"
       )
       .order("date", { ascending: false })
       .limit(20),
@@ -109,6 +109,11 @@ export default async function MonitoringPage() {
       qr_override_reason:
         (j as { qr_override_reason?: string | null }).qr_override_reason ??
         null,
+      is_outside_schedule:
+        (j as { is_outside_schedule?: boolean }).is_outside_schedule ?? false,
+      outside_schedule_reason:
+        (j as { outside_schedule_reason?: string | null })
+          .outside_schedule_reason ?? null,
     })
   );
 

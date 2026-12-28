@@ -66,6 +66,8 @@ interface JournalFormProps {
   existingAttendance: OfflineAttendanceEntry[];
   carryOverNote: string | null;
   prefillFromCopy?: Partial<Journal> | null;
+  isOutsideSchedule?: boolean;
+  outsideScheduleHint?: string | null;
   qrContext?: {
     qr_verified: boolean;
     qr_status: QrStatus;
@@ -105,6 +107,8 @@ export function JournalForm({
   existingAttendance,
   carryOverNote,
   prefillFromCopy,
+  isOutsideSchedule = false,
+  outsideScheduleHint = null,
   qrContext,
   onRescanQr,
 }: JournalFormProps) {
@@ -151,6 +155,9 @@ export function JournalForm({
   );
   const [photos, setPhotos] = useState<PhotoPreviewMeta[]>(
     (existingJournal?.photo_urls ?? []).map((url) => ({ url }))
+  );
+  const [outsideScheduleReason, setOutsideScheduleReason] = useState<string>(
+    existingJournal?.outside_schedule_reason ?? ""
   );
 
   // Sparse attendance state: hanya siswa yang tidak hadir
@@ -431,6 +438,15 @@ export function JournalForm({
         });
         return;
       }
+      if (isOutsideSchedule && outsideScheduleReason.trim().length < 5) {
+        toast({
+          type: "error",
+          title: "Alasan di luar jadwal wajib diisi",
+          description:
+            "Jelaskan singkat alasan mengisi jurnal di luar jadwal (minimal 5 karakter).",
+        });
+        return;
+      }
     }
 
     setSaving(true);
@@ -507,6 +523,10 @@ export function JournalForm({
         qr_status: qrContext?.qr_status ?? existingJournal?.qr_status ?? "tanpa_qr",
         qr_override_reason:
           qrContext?.qr_override_reason ?? existingJournal?.qr_override_reason ?? null,
+        is_outside_schedule: isOutsideSchedule,
+        outside_schedule_reason: isOutsideSchedule
+          ? outsideScheduleReason.trim()
+          : null,
       };
 
       let journalId = existingJournal?.id;
@@ -637,6 +657,39 @@ export function JournalForm({
               ? "Jurnal ini sudah divalidasi oleh Admin / Kepala Sekolah dan tidak dapat diedit kecuali validasinya dibatalkan."
               : "Jurnal ini sudah dikunci (tutup buku bulanan) dan bersifat baca saja."}
           </span>
+        </div>
+      )}
+
+      {/* Peringatan Pengisian di Luar Ketentuan Jadwal */}
+      {isOutsideSchedule && (
+        <div className="space-y-2.5 rounded-xl border border-orange-300 bg-orange-50 p-3.5 text-xs dark:border-orange-800 dark:bg-orange-950/40">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-orange-600" />
+            <div className="space-y-0.5">
+              <p className="font-bold text-orange-900 dark:text-orange-200">
+                Peringatan: Pengisian Jurnal di Luar Ketentuan Jadwal
+              </p>
+              <p className="text-orange-800 dark:text-orange-300">
+                {outsideScheduleHint ||
+                  "Anda mengisi jurnal di luar hari atau jadwal mengajar yang terdaftar."}{" "}
+                Entri ini akan ditandai untuk peninjauan &amp; validasi Waka Kurikulum / Kepala Sekolah.
+              </p>
+            </div>
+          </div>
+          <div className="space-y-1">
+            <label className="block font-semibold text-orange-950 dark:text-orange-100">
+              Alasan Mengisi di Luar Jadwal (Wajib) *
+            </label>
+            <Textarea
+              rows={2}
+              required
+              disabled={isLocked}
+              value={outsideScheduleReason}
+              onChange={(e) => setOutsideScheduleReason(e.target.value)}
+              placeholder="Contoh: Tukar jam dengan guru mapel lain / jam pengganti / susulan pertemuan yang tertunda"
+              className="min-h-[68px] border-orange-300 bg-white text-xs dark:border-orange-700 dark:bg-zinc-900"
+            />
+          </div>
         </div>
       )}
 

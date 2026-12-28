@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { getTodayWibDate } from "@/lib/utils/date";
-import { sortSubjectsByRaporOrder } from "@/lib/constants/curriculum";
+import { getIsoDayOfWeekWib, getTodayWibDate } from "@/lib/utils/date";
+import { DAY_OF_WEEK_LABELS, sortSubjectsByRaporOrder } from "@/lib/constants/curriculum";
 import { JournalQrGate } from "@/components/jurnal/journal-qr-gate";
 import type {
   Journal,
@@ -42,12 +42,15 @@ export default async function IsiJurnalPage({
   let lessonHourLabel = "Sesi Mengajar";
   let allClasses: SchoolClass[] = [];
   let orderedSubjects: Subject[] = [];
+  const selectedDow = getIsoDayOfWeekWib(new Date(`${date}T12:00:00+07:00`));
+  let scheduleDayOfWeek: number | null = null;
+  let scheduleOwnerId: string | null = null;
 
   if (scheduleId) {
     const { data: schedule } = await supabase
       .from("schedules")
       .select(
-        "id, academic_year_id, teacher_id, class_id, subject_id, lesson_hour_start, lesson_hour_end, classes(id, name, grade_level), subjects(id, name)"
+        "id, academic_year_id, teacher_id, class_id, subject_id, day_of_week, lesson_hour_start, lesson_hour_end, classes(id, name, grade_level), subjects(id, name)"
       )
       .eq("id", scheduleId)
       .single();
@@ -69,6 +72,8 @@ export default async function IsiJurnalPage({
     gradeLevel = cls.grade_level;
     subjectId = sub.id;
     subjectName = sub.name;
+    scheduleDayOfWeek = schedule.day_of_week;
+    scheduleOwnerId = schedule.teacher_id;
     lessonHourLabel =
       schedule.lesson_hour_end > schedule.lesson_hour_start
         ? `Jam ke-${schedule.lesson_hour_start}–${schedule.lesson_hour_end}`
@@ -135,7 +140,7 @@ export default async function IsiJurnalPage({
   const existingJournalQuery = supabase
     .from("journals")
     .select(
-      "id, schedule_id, substitution_id, academic_year_id, date, meeting_number, teacher_id, class_id, subject_id, tp_ids, learning_principles, learning_phases, material_summary, activity_summary, outcome_status, next_meeting_note, obstacle_tags, reflection_note, photo_urls, status, is_locked, qr_verified, qr_verified_at, qr_status, qr_override_reason, created_at, updated_at"
+      "id, schedule_id, substitution_id, academic_year_id, date, meeting_number, teacher_id, class_id, subject_id, tp_ids, learning_principles, learning_phases, material_summary, activity_summary, outcome_status, next_meeting_note, obstacle_tags, reflection_note, photo_urls, status, is_locked, qr_verified, qr_verified_at, qr_status, qr_override_reason, is_outside_schedule, outside_schedule_reason, created_at, updated_at"
     )
     .eq("date", date)
     .eq("teacher_id", profile.id);
@@ -155,6 +160,7 @@ export default async function IsiJurnalPage({
     { data: existingJournal },
     { data: prevJournals },
     { data: copySource },
+    { data: matchingSchedules },
   ] = await Promise.all([
     supabase
       .from("students")
@@ -191,7 +197,39 @@ export default async function IsiJurnalPage({
           .eq("id", params.copyFrom)
           .maybeSingle()
       : Promise.resolve({ data: null }),
+    !scheduleId && !substitutionId
+      ? supabase
+          .from("schedules")
+          .select("id")
+          .eq("academic_year_id", academicYearId)
+          .eq("teacher_id", profile.id)
+          .eq("class_id", classId)
+          .eq("subject_id", subjectId)
+          .eq("day_of_week", selectedDow)
+          .eq("is_active", true)
+          .limit(1)
+      : Promise.resolve({ data: null }),
   ]);
+
+  const selectedDayLabel = DAY_OF_WEEK_LABELS[selectedDow] ?? `Hari ke-${selectedDow}`;
+  let isOutsideSchedule = false;
+  let outsideScheduleHint: string | null = null;
+  if (!substitutionId) {
+    if (scheduleId) {
+      if (scheduleDayOfWeek !== null && scheduleDayOfWeek !== selectedDow) {
+        isOutsideSchedule = true;
+        const scheduledDayLabel =
+          DAY_OF_WEEK_LABELS[scheduleDayOfWeek] ?? `Hari ke-${scheduleDayOfWeek}`;
+        outsideScheduleHint = `Jadwal ${subjectName} di kelas ${className} tercatat pada hari ${scheduledDayLabel}, tetapi Anda mengisi untuk hari ${selectedDayLabel}.`;
+      } else if (scheduleOwnerId && scheduleOwnerId !== profile.id) {
+        isOutsideSchedule = true;
+        outsideScheduleHint = `Sesi ini bukan jadwal mengajar terdaftar atas nama Anda.`;
+      }
+    } else if (!matchingSchedules || matchingSchedules.length === 0) {
+      isOutsideSchedule = true;
+      outsideScheduleHint = `Tidak ada jadwal ${subjectName} di kelas ${className} untuk Anda pada hari ${selectedDayLabel}.`;
+    }
+  }
 
   let existingAttendance: OfflineAttendanceEntry[] = [];
   if (existingJournal) {
@@ -244,6 +282,8 @@ export default async function IsiJurnalPage({
         existingAttendance={existingAttendance}
         carryOverNote={carryOverNote}
         prefillFromCopy={(copySource as Partial<Journal> | null) ?? null}
+        isOutsideSchedule={isOutsideSchedule}
+        outsideScheduleHint={outsideScheduleHint}
         showManualPicker={!scheduleId}
         allClasses={allClasses}
         orderedSubjects={orderedSubjects}

@@ -83,6 +83,8 @@ export interface MonitoringJournalItem {
   qr_verified?: boolean;
   qr_status?: QrStatus;
   qr_override_reason?: string | null;
+  is_outside_schedule?: boolean;
+  outside_schedule_reason?: string | null;
 }
 
 export function MonitoringDashboard({
@@ -109,16 +111,20 @@ export function MonitoringDashboard({
   const router = useRouter();
   const { toast } = useToast();
   const [liveConnected, setLiveConnected] = useState(false);
-  const [qrFilter, setQrFilter] = useState<"all" | QrStatus>("all");
+  const [qrFilter, setQrFilter] = useState<
+    "all" | QrStatus | "outside_schedule"
+  >("all");
   const canDeleteJournal =
     userRole === "admin" || userRole === "kepala_sekolah";
 
   const filteredJournals =
     qrFilter === "all"
       ? recentJournals
-      : recentJournals.filter(
-          (j) => (j.qr_status ?? "tanpa_qr") === qrFilter
-        );
+      : qrFilter === "outside_schedule"
+        ? recentJournals.filter((j) => j.is_outside_schedule)
+        : recentJournals.filter(
+            (j) => (j.qr_status ?? "tanpa_qr") === qrFilter
+          );
 
   // Hapus jurnal (admin / kepala sekolah)
   const [deleteTarget, setDeleteTarget] =
@@ -538,12 +544,17 @@ export function MonitoringDashboard({
             </CardDescription>
           </div>
           <select
-            aria-label="Filter status QR Code"
+            aria-label="Filter status validasi"
             value={qrFilter}
-            onChange={(e) => setQrFilter(e.target.value as "all" | QrStatus)}
+            onChange={(e) =>
+              setQrFilter(
+                e.target.value as "all" | QrStatus | "outside_schedule"
+              )
+            }
             className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
           >
-            <option value="all">Semua Status QR</option>
+            <option value="all">Semua Status</option>
+            <option value="outside_schedule">Di Luar Jadwal</option>
             <option value="valid">Valid QR</option>
             <option value="tanpa_qr">Tanpa QR</option>
             <option value="mismatch">QR Tidak Sesuai</option>
@@ -588,6 +599,11 @@ export function MonitoringDashboard({
                     ) : (
                       <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                         Tanpa QR
+                      </span>
+                    )}
+                    {j.is_outside_schedule && (
+                      <span className="inline-flex items-center rounded-full border border-orange-300 bg-orange-50 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:border-orange-800 dark:bg-orange-950/60 dark:text-orange-300">
+                        Di Luar Jadwal
                       </span>
                     )}
                     {j.is_locked && <Badge variant="secondary">Terkunci</Badge>}
@@ -788,6 +804,18 @@ export function MonitoringDashboard({
                     )}
                   </div>
                 </div>
+
+                {detailTarget.is_outside_schedule && (
+                  <div className="rounded-lg border border-orange-300 bg-orange-50 p-3 dark:border-orange-800 dark:bg-orange-950/40">
+                    <p className="font-semibold text-orange-900 dark:text-orange-200">
+                      Di Luar Ketentuan Jadwal
+                    </p>
+                    <p className="mt-1 text-orange-800 dark:text-orange-300">
+                      <strong>Alasan Guru:</strong>{" "}
+                      {detailTarget.outside_schedule_reason || "-"}
+                    </p>
+                  </div>
+                )}
 
                 {detailData.photo_urls.length > 0 && (
                   <div>

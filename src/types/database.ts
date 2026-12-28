@@ -167,6 +167,8 @@ export interface Journal {
   qr_verified_at?: string | null;
   qr_status?: QrStatus;
   qr_override_reason?: string | null;
+  is_outside_schedule?: boolean;
+  outside_schedule_reason?: string | null;
   created_at: string;
   updated_at: string;
 }
