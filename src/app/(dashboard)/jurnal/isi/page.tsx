@@ -231,8 +231,13 @@ export default async function IsiJurnalPage({
     }
   }
 
+  const isJournalClosed = Boolean(
+    existingJournal &&
+      (existingJournal.is_locked || existingJournal.status === "validated")
+  );
+
   let existingAttendance: OfflineAttendanceEntry[] = [];
-  if (existingJournal) {
+  if (existingJournal && !isJournalClosed) {
     const { data: attRows } = await supabase
       .from("journal_attendance")
       .select("student_id, status, note")
@@ -278,7 +283,9 @@ export default async function IsiJurnalPage({
         defaultMeetingNumber={defaultMeetingNumber}
         students={(students ?? []) as Student[]}
         learningObjectives={(tps ?? []) as LearningObjective[]}
-        existingJournal={(existingJournal as Journal | null) ?? null}
+        existingJournal={
+          isJournalClosed ? null : ((existingJournal as Journal | null) ?? null)
+        }
         existingAttendance={existingAttendance}
         carryOverNote={carryOverNote}
         prefillFromCopy={(copySource as Partial<Journal> | null) ?? null}
