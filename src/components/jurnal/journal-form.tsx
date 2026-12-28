@@ -339,14 +339,10 @@ export function JournalForm({
     });
   };
 
-  const handlePhotoUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-    slot: "siswa" | "guru"
-  ) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const slotIndex = slot === "siswa" ? 0 : 1;
-    const slotLabel = slot === "siswa" ? "Foto Siswa" : "Foto Guru";
+    const slotLabel = "Foto Kegiatan Mengajar";
 
     setUploadingPhoto(true);
     try {
@@ -363,7 +359,7 @@ export function JournalForm({
 
       const supabase = createClient();
       const uniqueId = generatePhotoId();
-      const filePath = `${teacherId}/${date}-${slot}-${uniqueId}.webp`;
+      const filePath = `${teacherId}/${date}-${uniqueId}.webp`;
       const { error } = await supabase.storage
         .from("journal-photos")
         .upload(filePath, compressed.blob, {
@@ -378,18 +374,7 @@ export function JournalForm({
         data: { publicUrl },
       } = supabase.storage.from("journal-photos").getPublicUrl(filePath);
 
-      setPhotos((prev) => {
-        const next = [...prev];
-        if (slotIndex === 0) {
-          next[0] = { url: publicUrl, compressionInfo: info };
-        } else {
-          if (!next[0]) {
-            next[0] = { url: "" };
-          }
-          next[1] = { url: publicUrl, compressionInfo: info };
-        }
-        return next;
-      });
+      setPhotos([{ url: publicUrl, compressionInfo: info }]);
       toast({
         type: "success",
         title: `${slotLabel} dikompresi & diunggah`,
@@ -1190,26 +1175,18 @@ export function JournalForm({
             />
           </div>
 
-          {/* Upload Foto Terkompresi WebP + Watermark (2 Slot: Siswa & Guru) */}
+          {/* Upload Foto Terkompresi WebP + Watermark (1 Slot: Foto Kegiatan Mengajar) */}
           <div className="space-y-2">
             <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300">
               Dokumentasi Kegiatan (Opsional, otomatis dikompresi WebP &le; 120 KB + watermark waktu &amp; lokasi jika GPS aktif)
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="max-w-md">
               {[
                 {
-                  slot: "siswa" as const,
+                  slot: "kegiatan" as const,
                   index: 0,
-                  title: "Foto Siswa",
-                  hint: "Kamera belakang (arah siswa)",
+                  title: "Foto Kegiatan Mengajar",
                   capture: "environment" as const,
-                },
-                {
-                  slot: "guru" as const,
-                  index: 1,
-                  title: "Foto Guru Mengajar",
-                  hint: "Kamera depan (arah guru)",
-                  capture: "user" as const,
                 },
               ].map((cfg) => {
                 const photo = photos[cfg.index]?.url ? photos[cfg.index] : null;
@@ -1221,9 +1198,6 @@ export function JournalForm({
                     <div className="mb-2">
                       <p className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
                         {cfg.title}
-                      </p>
-                      <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                        {cfg.hint}
                       </p>
                     </div>
 
@@ -1244,13 +1218,7 @@ export function JournalForm({
                         {!isLocked && (
                           <button
                             type="button"
-                            onClick={() =>
-                              setPhotos((prev) => {
-                                const next = [...prev];
-                                next[cfg.index] = { url: "" };
-                                return next.filter(Boolean);
-                              })
-                            }
+                            onClick={() => setPhotos([])}
                             className="absolute right-1.5 top-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-rose-600 text-white shadow"
                             aria-label={`Hapus ${cfg.title}`}
                           >
@@ -1270,7 +1238,7 @@ export function JournalForm({
                           capture={cfg.capture}
                           className="hidden"
                           disabled={uploadingPhoto}
-                          onChange={(e) => handlePhotoUpload(e, cfg.slot)}
+                          onChange={handlePhotoUpload}
                         />
                       </label>
                     ) : (
