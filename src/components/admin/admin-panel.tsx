@@ -49,7 +49,7 @@ import { Input, Select, Textarea } from "@/components/ui/input";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { useToast } from "@/components/ui/toast";
 
-type AdminTab = "sekolah" | "akademik" | "jadwal" | "akun";
+export type AdminTab = "sekolah" | "akademik" | "jadwal" | "akun";
 
 export interface AdminStudentItem {
   id: string;
@@ -87,6 +87,7 @@ export function AdminPanel({
   schedules,
   schedulesCount,
   students,
+  initialTab = "sekolah",
 }: {
   currentUserId: string;
   school: School | null;
@@ -97,6 +98,7 @@ export function AdminPanel({
   schedules: AdminScheduleItem[];
   schedulesCount: number;
   students: AdminStudentItem[];
+  initialTab?: AdminTab;
 }) {
   const [removedUserIds, setRemovedUserIds] = useState<string[]>([]);
   const [removedStudentIds, setRemovedStudentIds] = useState<string[]>([]);
@@ -131,7 +133,7 @@ export function AdminPanel({
   const studentsCount = activeStudents.length;
   const router = useRouter();
   const { toast } = useToast();
-  const [tab, setTab] = useState<AdminTab>("sekolah");
+  const [tab, setTab] = useState<AdminTab>(initialTab);
 
   // 1. Profil Sekolah
   const [schoolName, setSchoolName] = useState(
@@ -1289,7 +1291,8 @@ export function AdminPanel({
   return (
     <div className="space-y-5">
       {/* Tab Selector */}
-      <div className="flex flex-wrap gap-2">
+      {/* Tab bar hanya tampil di mobile; di desktop sudah dipecah ke sidebar */}
+      <div className="flex flex-wrap gap-2 md:hidden">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
@@ -2239,7 +2242,8 @@ export function AdminPanel({
                     Password default dipakai jika kolom <code>password</code> di Excel kosong.
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                {/* Tab bar hanya tampil di mobile; di desktop sudah dipecah ke sidebar */}
+      <div className="flex flex-wrap gap-2 md:hidden">
                   <Button
                     type="button"
                     variant="outline"

@@ -36,7 +36,7 @@ export function PiketScheduleManager({
   const { toast } = useToast();
   const todayDow = getIsoDayOfWeekWib();
 
-  const [dayOfWeek, setDayOfWeek] = useState<number>(
+  const [dayOfWeek, setDayOfWeek] = useState<number>(() =>
     todayDow >= 1 && todayDow <= 6 ? todayDow : 1
   );
   const [teacherId, setTeacherId] = useState<string>(teachers[0]?.id ?? "");
@@ -125,10 +125,16 @@ export function PiketScheduleManager({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <CalendarCheck className="h-5 w-5 text-emerald-600" />
-          <span>Jadwal Guru Piket per Hari</span>
-        </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2">
+            <CalendarCheck className="h-5 w-5 text-emerald-600" />
+            <span>Jadwal Guru Piket per Hari</span>
+          </CardTitle>
+          <Badge variant={todayDow === 7 ? "secondary" : "default"}>
+            Hari ini: {DAY_OF_WEEK_LABELS[todayDow] ?? "-"}
+            {todayDow === 7 ? " (Libur)" : ""}
+          </Badge>
+        </div>
         <CardDescription>
           Atur guru yang aktif piket per semester berdasarkan hari. Status aktif otomatis berlaku sesuai hari berjalan.
         </CardDescription>

@@ -1,6 +1,6 @@
 import { getActiveAcademicYear, requireProfile } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { AdminPanel } from "@/components/admin/admin-panel";
+import { AdminPanel, type AdminTab } from "@/components/admin/admin-panel";
 import {
   PiketScheduleManager,
   type PiketScheduleRow,
@@ -13,7 +13,49 @@ import type {
   Subject,
 } from "@/types/database";
 
-export default async function AdminPage() {
+const VALID_ADMIN_TABS = new Set<AdminTab>([
+  "sekolah",
+  "akademik",
+  "jadwal",
+  "akun",
+]);
+
+const SECTION_TITLES: Record<string, { title: string; desc: string }> = {
+  sekolah: {
+    title: "Profil Sekolah & Tahun Ajaran",
+    desc: "Kelola identitas sekolah, kepala sekolah, dan tahun ajaran aktif.",
+  },
+  akademik: {
+    title: "Kelas, Mapel & Siswa",
+    desc: "Kelola data kelas, QR presensi kelas, mata pelajaran, dan daftar siswa.",
+  },
+  jadwal: {
+    title: "Jadwal Pelajaran Guru Mapel",
+    desc: "Atur dan import jadwal mengajar guru mata pelajaran.",
+  },
+  piket: {
+    title: "Jadwal Guru Piket",
+    desc: "Atur guru yang aktif piket per semester berdasarkan hari.",
+  },
+  akun: {
+    title: "Akun & Role Pengguna",
+    desc: "Kelola akun guru, role, dan mata pelajaran yang diampu.",
+  },
+};
+
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const params = await searchParams;
+  const rawTab = params.tab ?? "sekolah";
+  const isPiketTab = rawTab === "piket";
+  const activeTab: AdminTab = VALID_ADMIN_TABS.has(rawTab as AdminTab)
+    ? (rawTab as AdminTab)
+    : "sekolah";
+  const sectionMeta = SECTION_TITLES[isPiketTab ? "piket" : activeTab];
+
   const currentProfile = await requireProfile(["admin"]);
   const supabase = await createClient();
   const activeYear = await getActiveAcademicYear();
@@ -103,29 +145,34 @@ export default async function AdminPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight">
-          Master Data & Pengaturan Admin
-        </h1>
+        <h1 className="text-xl font-bold tracking-tight">{sectionMeta.title}</h1>
         <p className="text-sm text-slate-500 dark:text-zinc-400">
-          Kelola profil sekolah, kelas, mata pelajaran, import massal siswa & jadwal, serta role pengguna.
+          {sectionMeta.desc}
         </p>
       </div>
-      <AdminPanel
-        currentUserId={currentProfile.id}
-        school={(school as School | null) ?? null}
-        academicYears={(academicYears ?? []) as AcademicYear[]}
-        classes={(classes ?? []) as SchoolClass[]}
-        subjects={(subjects ?? []) as Subject[]}
-        profiles={(profiles ?? []) as Profile[]}
-        schedules={schedules}
-        schedulesCount={schedules.length}
-        students={(students ?? []) as never[]}
-      />
-      <PiketScheduleManager
-        academicYearId={activeYear?.id ?? null}
-        teachers={piketTeachers}
-        initialSchedules={(piketSchedulesRaw ?? []) as unknown as PiketScheduleRow[]}
-      />
+      {isPiketTab ? (
+        <PiketScheduleManager
+          academicYearId={activeYear?.id ?? null}
+          teachers={piketTeachers}
+          initialSchedules={
+            (piketSchedulesRaw ?? []) as unknown as PiketScheduleRow[]
+          }
+        />
+      ) : (
+        <AdminPanel
+          key={activeTab}
+          currentUserId={currentProfile.id}
+          school={(school as School | null) ?? null}
+          academicYears={(academicYears ?? []) as AcademicYear[]}
+          classes={(classes ?? []) as SchoolClass[]}
+          subjects={(subjects ?? []) as Subject[]}
+          profiles={(profiles ?? []) as Profile[]}
+          schedules={schedules}
+          schedulesCount={schedules.length}
+          students={(students ?? []) as never[]}
+          initialTab={activeTab}
+        />
+      )}
     </div>
   );
 }

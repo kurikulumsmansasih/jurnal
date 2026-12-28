@@ -4,8 +4,10 @@ import React, { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Building2,
+  CalendarCheck,
+  CalendarDays,
   CloudOff,
-  Database,
   ExternalLink,
   FileSpreadsheet,
   History,
@@ -16,6 +18,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
+  School,
+  ShieldCheck,
   Target,
   UserCheck,
   UserCog,
@@ -107,11 +111,43 @@ const NAV_ITEMS: NavItem[] = [
     roles: ["guru", "guru_piket", "waka_kurikulum", "kepala_sekolah", "admin"],
   },
   {
-    href: "/admin",
-    label: "Pengaturan Sistem",
-    shortLabel: "Admin",
+    href: "/admin?tab=sekolah",
+    label: "Profil Sekolah",
+    shortLabel: "Sekolah",
     category: "Data Master",
-    icon: Database,
+    icon: Building2,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin?tab=akademik",
+    label: "Kelas, Mapel & Siswa",
+    shortLabel: "Akademik",
+    category: "Data Master",
+    icon: School,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin?tab=jadwal",
+    label: "Jadwal Mapel",
+    shortLabel: "Jadwal",
+    category: "Data Master",
+    icon: CalendarDays,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin?tab=piket",
+    label: "Jadwal Piket",
+    shortLabel: "J. Piket",
+    category: "Data Master",
+    icon: CalendarCheck,
+    roles: ["admin"],
+  },
+  {
+    href: "/admin?tab=akun",
+    label: "Akun & Role",
+    shortLabel: "Akun",
+    category: "Data Master",
+    icon: ShieldCheck,
     roles: ["admin"],
   },
   {
@@ -185,13 +221,39 @@ export function AppShell({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen]);
 
+  const [selectedQuery, setSelectedQuery] = useState("");
+  const currentQuery = useSyncExternalStore(
+    (cb) => {
+      window.addEventListener("popstate", cb);
+      return () => window.removeEventListener("popstate", cb);
+    },
+    () => window.location.search,
+    () => ""
+  );
+  const effectiveQuery = selectedQuery || currentQuery;
+
   const isNavActive = (href: string) => {
+    if (href.includes("?")) {
+      const [hrefPath, hrefQuery] = href.split("?");
+      if (pendingHref) return pendingHref === href;
+      if (pathname !== hrefPath) return false;
+      const params = new URLSearchParams(effectiveQuery);
+      const targetParams = new URLSearchParams(hrefQuery);
+      const tab = params.get("tab") || "sekolah";
+      return tab === targetParams.get("tab");
+    }
     const target = pendingHref ?? pathname;
     return href === "/" ? target === "/" : target.startsWith(href);
   };
 
   const handleNavClick = (href: string) => {
     setMobileMenuOpen(false);
+    if (href.includes("?")) {
+      const [, hrefQuery] = href.split("?");
+      setSelectedQuery(`?${hrefQuery}`);
+    } else {
+      setSelectedQuery("");
+    }
     if (href !== pathname) {
       setPendingNav({ href, fromPathname: pathname });
     }
@@ -202,9 +264,12 @@ export function AppShell({
   );
 
   const activeItem =
-    visibleItems.find((item) =>
-      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)
-    ) ?? null;
+    visibleItems.find((item) => isNavActive(item.href)) ??
+    visibleItems.find((item) => {
+      const base = item.href.split("?")[0];
+      return base === "/" ? pathname === "/" : pathname.startsWith(base);
+    }) ??
+    null;
 
   const groupedItems = NAV_CATEGORIES.map((category) => ({
     category,
