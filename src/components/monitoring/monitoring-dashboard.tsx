@@ -243,17 +243,27 @@ export function MonitoringDashboard({
       if (fbError) throw fbError;
 
       if (validateSession) {
-        await supabase
+        const { error: updateErr } = await supabase
           .from("journals")
-          .update({ status: "validated" })
+          .update({ status: "validated", is_locked: true })
           .eq("id", feedbackTarget.id);
+        if (updateErr) throw updateErr;
+      } else {
+        const { error: updateErr } = await supabase
+          .from("journals")
+          .update({ status: "submitted", is_locked: true })
+          .eq("id", feedbackTarget.id);
+        if (updateErr) throw updateErr;
       }
 
       toast({
         type: "success",
         title: validateSession
           ? "Jurnal divalidasi & umpan balik terkirim"
-          : "Umpan balik terkirim",
+          : "Validasi ditolak & jurnal dikunci",
+        description: validateSession
+          ? undefined
+          : "Status bukan draft lagi dan tidak bisa diedit guru kecuali dibuka kembali.",
       });
       setFeedbackTarget(null);
       setFeedbackNote("");
@@ -274,12 +284,15 @@ export function MonitoringDashboard({
       const supabase = createClient();
       const { error } = await supabase
         .from("journals")
-        .update({ status: "submitted" })
+        .update({ status: "submitted", is_locked: false })
         .eq("id", j.id);
       if (error) throw error;
       toast({
         type: "success",
-        title: "Validasi dibatalkan",
+        title:
+          j.status === "validated"
+            ? "Validasi dibatalkan"
+            : "Kunci jurnal dibuka",
         description: "Guru kini dapat mengedit kembali jurnal ini.",
       });
       router.refresh();
@@ -643,17 +656,22 @@ export function MonitoringDashboard({
                         : "Validasi"}
                     </span>
                   </Button>
-                  {canDeleteJournal && j.status === "validated" && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleUnvalidateJournal(j)}
-                      className="border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
-                    >
-                      <span>Batal Validasi</span>
-                    </Button>
-                  )}
+                  {canDeleteJournal &&
+                    (j.status === "validated" || j.is_locked) && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleUnvalidateJournal(j)}
+                        className="border-amber-300 text-amber-700 hover:bg-amber-50 dark:border-amber-800 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                      >
+                        <span>
+                          {j.status === "validated"
+                            ? "Batal Validasi"
+                            : "Buka Kunci"}
+                        </span>
+                      </Button>
+                    )}
                   {canDeleteJournal && (
                     <Button
                       type="button"

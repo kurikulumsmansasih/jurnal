@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eraser, PenTool, Save, Upload, CheckCircle2 } from "lucide-react";
+import { Eraser, PenTool, Save, Upload, CheckCircle2, Trash2, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/types/database";
 import { ROLE_LABELS } from "@/lib/constants/curriculum";
@@ -22,6 +22,8 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
   );
   const [saving, setSaving] = useState(false);
   const [uploadingSig, setUploadingSig] = useState(false);
+  const [deletingSig, setDeletingSig] = useState(false);
+  const editSectionRef = useRef<HTMLDivElement | null>(null);
 
   // Canvas tanda tangan langsung
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -102,6 +104,47 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
       });
     } finally {
       setUploadingSig(false);
+    }
+  };
+
+  const handleDeleteSignature = async () => {
+    if (!signatureUrl) return;
+    setDeletingSig(true);
+    try {
+      const supabase = createClient();
+      const marker = "/storage/v1/object/public/signatures/";
+      const idx = signatureUrl.indexOf(marker);
+      if (idx !== -1) {
+        const storagePath = decodeURIComponent(
+          signatureUrl.slice(idx + marker.length).split("?")[0]
+        );
+        if (storagePath) {
+          await supabase.storage.from("signatures").remove([storagePath]);
+        }
+      }
+
+      const { error } = await supabase
+        .from("profiles")
+        .update({ signature_url: null })
+        .eq("id", initialProfile.id);
+
+      if (error) throw error;
+      setSignatureUrl(null);
+      clearCanvas();
+      toast({
+        type: "success",
+        title: "Spesimen tanda tangan dihapus",
+        description: "Anda dapat menggambar ulang atau mengunggah file PNG baru.",
+      });
+      router.refresh();
+    } catch {
+      toast({
+        type: "error",
+        title: "Gagal menghapus tanda tangan",
+        description: "Periksa koneksi atau coba beberapa saat lagi.",
+      });
+    } finally {
+      setDeletingSig(false);
     }
   };
 
@@ -240,9 +283,39 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
         <CardContent className="space-y-4">
           {signatureUrl && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 dark:border-emerald-800 dark:bg-emerald-950/30">
-              <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                <CheckCircle2 className="h-4 w-4" />
-                <span>Tanda tangan aktif saat ini</span>
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="h-4 w-4" />
+                  <span>Tanda tangan aktif saat ini</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={deletingSig || uploadingSig}
+                    onClick={() =>
+                      editSectionRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "center",
+                      })
+                    }
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit / Ganti</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={deletingSig || uploadingSig}
+                    onClick={handleDeleteSignature}
+                    className="border-rose-200 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>{deletingSig ? "Menghapus..." : "Hapus"}</span>
+                  </Button>
+                </div>
               </div>
               <div className="flex h-24 items-center justify-center rounded-lg bg-white p-2">
                 <img
@@ -256,7 +329,7 @@ export function ProfileForm({ initialProfile }: { initialProfile: Profile }) {
             </div>
           )}
 
-          <div>
+          <div ref={editSectionRef}>
             <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-zinc-300">
               Gambar Langsung (Transparan PNG)
             </label>
