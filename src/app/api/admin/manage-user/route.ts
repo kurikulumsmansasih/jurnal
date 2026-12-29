@@ -159,7 +159,12 @@ export async function DELETE(request: Request) {
       deleteError &&
       !deleteError.message.toLowerCase().includes("not found")
     ) {
-      console.error("deleteUser auth warning:", deleteError.message);
+      return NextResponse.json(
+        {
+          error: `Gagal menghapus akun autentikasi: ${deleteError.message}`,
+        },
+        { status: 500 }
+      );
     }
 
     // Pastikan baris di public.profiles ikut terhapus (menangani baris yatim / duplikat)

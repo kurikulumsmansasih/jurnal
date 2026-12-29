@@ -1,4 +1,4 @@
-import type { AttendanceStatus, OutcomeStatus } from "@/types/database";
+import type { AttendanceStatus, OutcomeStatus, QrStatus } from "@/types/database";
 
 export interface OfflineAttendanceEntry {
   student_id: string;
@@ -27,6 +27,11 @@ export interface OfflineJournalDraft {
   reflection_note: string;
   photo_urls: string[];
   attendance: OfflineAttendanceEntry[];
+  qr_verified?: boolean;
+  qr_status?: QrStatus;
+  qr_override_reason?: string | null;
+  is_outside_schedule?: boolean;
+  outside_schedule_reason?: string | null;
   pending_sync: boolean;
   target_status: "draft" | "submitted";
   updated_at: string;

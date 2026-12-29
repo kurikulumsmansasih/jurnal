@@ -221,7 +221,10 @@ export function AppShell({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [mobileMenuOpen]);
 
-  const [selectedQuery, setSelectedQuery] = useState("");
+  const [selectedQuery, setSelectedQuery] = useState<{
+    pathname: string;
+    query: string;
+  } | null>(null);
   const currentQuery = useSyncExternalStore(
     (cb) => {
       window.addEventListener("popstate", cb);
@@ -230,7 +233,10 @@ export function AppShell({
     () => window.location.search,
     () => ""
   );
-  const effectiveQuery = selectedQuery || currentQuery;
+  const effectiveQuery =
+    selectedQuery && selectedQuery.pathname === pathname
+      ? selectedQuery.query
+      : currentQuery;
 
   const isNavActive = (href: string) => {
     if (href.includes("?")) {
@@ -249,10 +255,10 @@ export function AppShell({
   const handleNavClick = (href: string) => {
     setMobileMenuOpen(false);
     if (href.includes("?")) {
-      const [, hrefQuery] = href.split("?");
-      setSelectedQuery(`?${hrefQuery}`);
+      const [hrefPath, hrefQuery] = href.split("?");
+      setSelectedQuery({ pathname: hrefPath, query: `?${hrefQuery}` });
     } else {
-      setSelectedQuery("");
+      setSelectedQuery(null);
     }
     if (href !== pathname) {
       setPendingNav({ href, fromPathname: pathname });

@@ -116,8 +116,18 @@ async function pushDraftToSupabase(
   supabase: ReturnType<typeof createClient>,
   draft: OfflineJournalDraft
 ): Promise<boolean> {
-  // Gunakan RPC transaksi atomik bila migrasi 008 sudah diterapkan
-  const { error: rpcError } = await supabase.rpc(
+  const qrPayload = {
+    qr_verified: draft.qr_verified ?? false,
+    qr_status: draft.qr_status ?? "tanpa_qr",
+    qr_override_reason: draft.qr_override_reason ?? null,
+    is_outside_schedule: draft.is_outside_schedule ?? false,
+    outside_schedule_reason: draft.is_outside_schedule
+      ? (draft.outside_schedule_reason ?? null)
+      : null,
+  };
+
+  // Gunakan RPC transaksi atomik bila migrasi 008/010 sudah diterapkan
+  const { data: rpcJournalId, error: rpcError } = await supabase.rpc(
     "upsert_journal_with_attendance",
     {
       p_schedule_id: draft.schedule_id,
@@ -144,12 +154,25 @@ async function pushDraftToSupabase(
         status: a.status,
         note: a.note,
       })),
+      p_qr_verified: qrPayload.qr_verified,
+      p_qr_status: qrPayload.qr_status,
+      p_qr_override_reason: qrPayload.qr_override_reason,
+      p_is_outside_schedule: qrPayload.is_outside_schedule,
+      p_outside_schedule_reason: qrPayload.outside_schedule_reason,
     }
   );
 
-  if (!rpcError) return true;
+  if (!rpcError) {
+    if (draft.substitution_id && draft.target_status === "submitted") {
+      await supabase
+        .from("journal_substitutions")
+        .update({ status: "completed" })
+        .eq("id", draft.substitution_id);
+    }
+    return Boolean(rpcJournalId ?? true);
+  }
 
-  // Fallback jika fungsi RPC belum tersedia di database
+  // Fallback jika fungsi RPC versi baru belum tersedia di database
   const rpcMissing =
     rpcError.code === "PGRST202" ||
     rpcError.message.toLowerCase().includes("upsert_journal_with_attendance");
@@ -194,6 +217,7 @@ async function pushDraftToSupabase(
     reflection_note: draft.reflection_note,
     photo_urls: draft.photo_urls,
     status: draft.target_status,
+    ...qrPayload,
   };
 
   let journalId = existing?.id as string | undefined;
@@ -233,6 +257,13 @@ async function pushDraftToSupabase(
         }))
       );
     if (insertErr) return false;
+  }
+
+  if (draft.substitution_id && draft.target_status === "submitted") {
+    await supabase
+      .from("journal_substitutions")
+      .update({ status: "completed" })
+      .eq("id", draft.substitution_id);
   }
   return true;
 }

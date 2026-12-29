@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -10,11 +11,8 @@ const VerifyRequestSchema = z.object({
 });
 
 function buildRefCode(input: string): string {
-  let hash = 0;
-  for (let i = 0; i < input.length; i++) {
-    hash = (hash * 31 + input.charCodeAt(i)) >>> 0;
-  }
-  return `JRN-${hash.toString(16).toUpperCase().padStart(8, "0")}`;
+  const digest = createHash("sha256").update(input).digest("hex").toUpperCase();
+  return `JRN-${digest.slice(0, 12)}`;
 }
 
 export async function POST(request: Request) {

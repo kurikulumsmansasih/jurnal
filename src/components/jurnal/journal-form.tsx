@@ -178,6 +178,10 @@ export function JournalForm({
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [saving, setSaving] = useState(false);
   const [offlineRestored, setOfflineRestored] = useState(false);
+  const [pendingSyncMeta, setPendingSyncMeta] = useState<{
+    pending_sync: boolean;
+    target_status: "draft" | "submitted";
+  }>({ pending_sync: false, target_status: "draft" });
 
   // Muat draft offline jika belum ada di server atau lebih baru
   useEffect(() => {
@@ -195,6 +199,13 @@ export function JournalForm({
       setObstacleTags(draft.obstacle_tags);
       setReflectionNote(draft.reflection_note);
       setPhotos(draft.photo_urls.map((url) => ({ url })));
+      if (draft.outside_schedule_reason) {
+        setOutsideScheduleReason(draft.outside_schedule_reason);
+      }
+      setPendingSyncMeta({
+        pending_sync: draft.pending_sync,
+        target_status: draft.target_status,
+      });
       const map: Record<string, { status: AttendanceStatus; note: string }> = {};
       for (const a of draft.attendance) {
         map[a.student_id] = { status: a.status, note: a.note };
@@ -239,8 +250,16 @@ export function JournalForm({
         reflection_note: reflectionNote,
         photo_urls: photos.map((p) => p.url).filter(Boolean),
         attendance: attendanceList,
-        pending_sync: false,
-        target_status: "draft",
+        qr_verified: qrContext?.qr_verified ?? existingJournal?.qr_verified ?? false,
+        qr_status: qrContext?.qr_status ?? existingJournal?.qr_status ?? "tanpa_qr",
+        qr_override_reason:
+          qrContext?.qr_override_reason ?? existingJournal?.qr_override_reason ?? null,
+        is_outside_schedule: isOutsideSchedule,
+        outside_schedule_reason: isOutsideSchedule
+          ? outsideScheduleReason.trim()
+          : null,
+        pending_sync: pendingSyncMeta.pending_sync,
+        target_status: pendingSyncMeta.target_status,
         updated_at: new Date().toISOString(),
       });
     }, 600);
@@ -267,6 +286,11 @@ export function JournalForm({
     reflectionNote,
     photos,
     attendanceMap,
+    qrContext,
+    existingJournal,
+    isOutsideSchedule,
+    outsideScheduleReason,
+    pendingSyncMeta,
   ]);
 
   const filteredStudents = useMemo(() => {
@@ -476,11 +500,20 @@ export function JournalForm({
         material_summary: materialSummary.trim(),
         activity_summary: activitySummary.trim(),
         outcome_status: (outcomeStatus || "tercapai") as OutcomeStatus,
-        next_meeting_note: nextMeetingNote.trim(),
+        next_meeting_note:
+          outcomeStatus === "tercapai" ? "" : nextMeetingNote.trim(),
         obstacle_tags: obstacleTags,
         reflection_note: reflectionNote.trim(),
         photo_urls: photos.map((p) => p.url).filter(Boolean),
         attendance: attendanceEntries,
+        qr_verified: qrContext?.qr_verified ?? existingJournal?.qr_verified ?? false,
+        qr_status: qrContext?.qr_status ?? existingJournal?.qr_status ?? "tanpa_qr",
+        qr_override_reason:
+          qrContext?.qr_override_reason ?? existingJournal?.qr_override_reason ?? null,
+        is_outside_schedule: isOutsideSchedule,
+        outside_schedule_reason: isOutsideSchedule
+          ? outsideScheduleReason.trim()
+          : null,
         pending_sync: true,
         target_status: targetStatus,
         updated_at: new Date().toISOString(),

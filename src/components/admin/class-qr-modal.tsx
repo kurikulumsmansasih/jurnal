@@ -8,6 +8,15 @@ import type { SchoolClass } from "@/types/database";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
+}
+
 export function generateQrToken(): string {
   const randomPart =
     typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -116,12 +125,16 @@ export function ClassQrModal({
       });
       return;
     }
-    const logoSrc = schoolLogoUrl || `${window.location.origin}/icons/logo_jurnal.webp`;
+    const safeClassName = escapeHtml(schoolClass.name);
+    const safeSchoolName = escapeHtml(schoolName);
+    const safeLogoSrc = escapeHtml(
+      schoolLogoUrl || `${window.location.origin}/icons/logo_jurnal.webp`
+    );
     const html = `<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8" />
-  <title>QR Kelas ${schoolClass.name}</title>
+  <title>QR Kelas ${safeClassName}</title>
   <style>
     @page { size: A5 portrait; margin: 12mm; }
     * { box-sizing: border-box; }
@@ -204,12 +217,12 @@ export function ClassQrModal({
 </head>
 <body>
   <div class="card">
-    <img class="logo" src="${logoSrc}" alt="Logo" />
-    <p class="school">${schoolName}</p>
+    <img class="logo" src="${safeLogoSrc}" alt="Logo" />
+    <p class="school">${safeSchoolName}</p>
     <p class="subtitle">Validasi Kehadiran &amp; Jurnal Mengajar</p>
     <p class="class-label">QR Code Ruang Kelas</p>
-    <p class="class-name">${schoolClass.name}</p>
-    <img class="qr" src="${dataUrl}" alt="QR ${schoolClass.name}" />
+    <p class="class-name">${safeClassName}</p>
+    <img class="qr" src="${dataUrl}" alt="QR ${safeClassName}" />
     <p class="instructions">
       Buka aplikasi <strong>JURNAL</strong>, tekan <strong>Isi Jurnal</strong>,
       lalu arahkan kamera ke QR Code ini untuk memvalidasi kelas.
